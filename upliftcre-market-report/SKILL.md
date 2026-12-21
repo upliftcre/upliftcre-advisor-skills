@@ -40,7 +40,7 @@ Checked against the platform code on 2026-10-22:
   number strip and key metrics table, the charts, the FAQ, the method note, and the
   search title and description.
 - Market report abilities exist only for the **Director** account.
-- There is no way to look up the area's ID from here. See `references/site-links.md`.
+- A Director with access can look up an area ID with `ucre-subscriber/list-locations`. See `references/site-links.md`.
 
 So the job is: build the fact sheet, write the report, fact-check it, open the draft,
 save the report onto it, read it back, check the numbers again, and publish only on a

@@ -35,12 +35,11 @@ Checked against the platform code on 2026-10-22.
 **search title** and the **search description** straight onto the draft; add a photo;
 publish.
 
-**Cannot do. A person does these on the draft's edit page:**
-- Pick the **category**. The connector has no way to read or set it.
-- Set the **author**. The site refuses that field from here.
+**Category:** where available to this login, use `ucre-subscriber/list-article-categories` and `ucre-subscriber/set-article-categories`.
+**Author:** the site refuses that field from here.
 
 So the job is: write the article here, save the draft, save the text onto it, read it
-back, give a two-item to-do list (category, author), and publish only on a clear yes.
+back, set an approved category where allowed, and publish only on a clear yes.
 If this login is not allowed to save the text (see step 7), fall back to the paste
 list for the text only.
 
@@ -185,10 +184,9 @@ Give, in this order:
 
 1. **What is on the draft:** title, and that the article text, search title and search
    description are saved. Give the `edit_url` link.
-2. **Suggested category**, in plain words (they pick from the site's own list).
+2. **Category:** list choices with `ucre-subscriber/list-article-categories` using `{"search":""}`. After the agent picks, use `ucre-subscriber/set-article-categories` with `post_id` and `categories`. This replaces the category list. For a live article, include the status just read as `expect_status` and get a clear yes first. If the tool is unavailable, explain that the category still needs attention.
 3. **What is missing or unsure**, as a short list.
 4. **To do on the edit page:**
-   - Pick the category.
    - Set the author.
    - Click Save Draft.
 
@@ -209,9 +207,8 @@ call `ucre-subscriber/attach-media` with `{"tokens": [...], "post_id": <id>,
 ### 11. Publish only on a clear yes
 Call `get-articles` and check the article text is on the draft (`copy` →
 `post_content` has content). If it is empty, do not publish: say the text is not on
-yet. You cannot see the category or the author from here, so ask plainly:
-"The article is on the draft. Have you picked the category and set the author? And do
-you want it live on the website now?"
+yet. Confirm the category was set and ask whether the author is correct. Then ask:
+"The article is on the draft. Do you want it live on the website now?"
 
 Publish only on a yes in the chat. Then call `publish-articles` with
 `{"post_id": <id>}`, give the `permalink`, and ask them to open it and look. "Looks

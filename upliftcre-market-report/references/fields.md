@@ -19,12 +19,12 @@ No other parameters are accepted.
 
 | Field | Value |
 |---|---|
-| `ucre_reports_market_area` | Location ID as a string. There is no lookup: reuse the ID from an earlier report or listing in the same area, or one the advisor gives you. Otherwise leave it empty. |
+| `ucre_reports_market_area` | Location ID as a string. Use `ucre-subscriber/list-locations` when available, or reuse a confirmed ID. Otherwise leave it empty. |
 | `ucre_reports_property_type` | `office`, `industrial`, `retail`, `multifamily`, `land`, `hospitality`, `mixed_use`, `special_purpose`, `self_storage`, `all` |
 | `ucre_reports_period` | `2026-Q4`, `2026-Q3`, `2026-Q2`, `2026-Q1`, `2025-Q4`, `2025-Q3`, `2025-Q2`, `2025-Q1`, `2024-Q4`, `2025-annual`, `2024-annual`, `custom` |
 | `ucre_reports_custom_period` | Free text, only with `custom` (e.g. `Q1 2027`) |
 | `ucre_reports_as_of_date` | Last day the data covers, `YYYYMMDD` (e.g. `20260930`) |
-| `ucre_reports_published_date` | `YYYYMMDD`. Leave it alone unless the advisor asks. |
+| `ucre_reports_published_date` | `YYYYMMDD`. Leave it alone unless the agent asks. |
 
 Values are stored as sent, with no checking. A misspelled value (`Retail`, `2026 Q3`,
 `2026-09-30`) saves and then breaks the page. Send them exactly as written here.
@@ -46,7 +46,7 @@ one).
 | Key takeaways | `ucre_reports_key_takeaways` | HTML (`<ul><li>`) |
 | Body | `ucre_reports_body` | HTML |
 | Outlook | `ucre_reports_outlook` | HTML |
-| Advisor's take | `ucre_reports_advisor_take` | HTML |
+| Agent's take | `ucre_reports_advisor_take` | HTML |
 | Investor implications | `ucre_reports_investor_implications` | HTML |
 | Tenant implications | `ucre_reports_tenant_implications` | HTML |
 | Method note | `ucre_reports_sources_methodology` | HTML |
@@ -56,7 +56,7 @@ one).
 | Search title | `ucre_seo_title` | Plain, 60 characters or fewer |
 | SEO line | `ucre_seo_description` | Plain, 160 characters or fewer |
 
-`ucre_reports_linkedin_post` also exists. Leave it empty unless the advisor asks.
+`ucre_reports_linkedin_post` also exists. Leave it empty unless the agent asks.
 
 **Chart rows.** One row per point:
 `{"chart_id","chart_title","archetype","series_label","point_label","point_value","unit","vintage"}`.

@@ -33,8 +33,8 @@ string. Choice values must match exactly; nothing checks them on save.
 | `ucre_cs_property_type` | `office`, `industrial`, `retail`, `multifamily`, `land`, `hospitality`, `mixed_use`, `special_purpose`, `self_storage` | Yes |
 | `ucre_cs_close_date` | `YYYYMMDD` | Yes ("Closed") |
 | `ucre_cs_agent_role` | `seller`, `buyer`, `both` | No |
-| `ucre_cs_related_listing` | Listing ID. An advisor or staff login may link only its own listings. Send `"0"` to clear. | Link to the listing |
-| `ucre_case_study_context` | Private notes ("Rough Context / Notes"): the facts and the advisor's answers | **No. Private since 2026-10-13; never printed** |
+| `ucre_cs_related_listing` | Listing ID. An agent or staff login may link only its own listings. Send `"0"` to clear. | Link to the listing |
+| `ucre_case_study_context` | Private notes ("Rough Context / Notes"): the facts and the agent's answers | **No. Private since 2026-10-13; never printed** |
 
 `ucre_cs_deal_type` values: `office_lease`, `office_sale`, `industrial_lease`,
 `industrial_sale`, `retail_lease`, `retail_sale`, `multifamily_sale`, `land_sale`,
@@ -60,7 +60,7 @@ The story goes in a separate `copy` object, not in `fields`.
 | Search title, description | `ucre_seo_title` (60 max), `ucre_seo_description` (160 max) | Plain | SEO |
 
 `ucre_case_study_linkedin_post` and `ucre_case_study_email_prospect` also exist. Leave
-them empty unless the advisor asks.
+them empty unless the agent asks.
 
 Rules the site enforces:
 - **Update needs a fingerprint** from the latest `get-case-studies`. A stale one is
@@ -77,8 +77,8 @@ Rules the site enforces:
 
 | Part | Parameter | Notes |
 |---|---|---|
-| Client may be named | `client_named` | `true` only if the advisor said the client approved |
-| Price and figures may be shown | `figures_shown` | `true` only if the advisor said so |
+| Client may be named | `client_named` | `true` only if the agent said the client approved |
+| Price and figures may be shown | `figures_shown` | `true` only if the agent said so |
 | Asking price | `list_price` | Printed on the public page if filled. Only when approved. |
 | Lead agent | `lead_agent` | `"me"` for your own profile, or an agent profile ID |
 | Team | `team` | Agent profile IDs credited on the case study |
@@ -88,7 +88,7 @@ Sending these in `fields` is refused (`ucre_cs_list_price`, `ucre_cs_agent`,
 `ucre_case_study_documents`) are edit-page only.
 
 The site also has its own Case Study Builder (The Deal, Materials, Your Story,
-Generate, Review). If the advisor would rather record the story and let the site write it, that
+Generate, Review). If the agent would rather record the story and let the site write it, that
 is his choice; the same rules on names and prices apply to what it writes.
 
 ## Deal fields you will read with `get-deals`
@@ -99,11 +99,11 @@ is his choice; the same rules on names and prices apply to what it writes.
 `ucre_deals_confidential`, `ucre_deals_value`, `ucre_deals_client_name`.
 
 `ucre_deals_confidential` = 1 means the price is private. Treat `ucre_deals_value` and
-`ucre_deals_client_name` as private whatever the flag says, until the advisor approves.
+`ucre_deals_client_name` as private whatever the flag says, until the agent approves.
 
 ## Who can do what
 
 - Director account: everything, including the story.
-- Advisor account: own case studies and deals, including the story, publish and photos.
+- Agent account: own case studies and deals, including the story, publish and photos.
 - Staff account: own draft case studies only, including the story while it is a draft.
   No deals, no photos, no publish.

@@ -54,7 +54,7 @@ Rules:
 - End each body section with a line starting **What it means for you:**.
 - Lively is good, hype is not. A plain comparison a local would recognise is welcome.
   A promise is not.
-- Use "we" and "our" only in the Advisor's take.
+- Use "we" and "our" only in the Agent's take.
 - 900 to 1,600 words in total, depending on how much data there is.
 
 ## 3. Report file
@@ -62,7 +62,7 @@ Rules:
 Write the finished report in exactly these parts, in this order. Each part is saved
 under its own key (the map is in `fields.md`, "Saving the report"). If the report
 cannot be saved from this login, hand it over as one document with exactly these
-headings, so the advisor or UpliftCRE support can load it. Do not rename or reorder them.
+headings, so the agent or UpliftCRE support can load it. Do not rename or reorder them.
 
 ```
 ## Hero description
@@ -91,7 +91,7 @@ The base-case forecast, called a forecast. Then:
 **If things go right:** one sentence.
 **If things go wrong:** one sentence.
 
-## Advisor's take
+## Agent's take
 Two short paragraphs, clearly opinion. "Our view: ...". No promises.
 
 ## Investor implications

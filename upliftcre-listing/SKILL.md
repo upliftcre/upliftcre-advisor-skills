@@ -175,6 +175,8 @@ write-up") before the first save.
   "copy_fingerprint": "<from the get-listings answer>",
   "copy": {
     "ucre_listings_property_description": "<p>...</p><p>...</p>",
+    "ucre_listings_buyer_personas": "<p>Buyer profiles supported by the facts</p>",
+    "ucre_listings_hbu_analysis": "<p>Highest and best use supported by the facts</p>",
     "ucre_highlights": [
       {"highlight": "4.93 acres"},
       {"highlight": "444 feet of frontage on State Highway 46"}

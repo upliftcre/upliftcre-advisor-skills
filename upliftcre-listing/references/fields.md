@@ -44,7 +44,7 @@ No other parameters are accepted. An extra key is rejected.
 | `ucre_property_city` | City |
 | `ucre_property_state` | Two-letter state, e.g. `TX` |
 | `ucre_property_zip` | ZIP |
-| `ucre_listing_market` | Location ID as a string. There is no lookup: reuse the ID from another listing or report in the same area, or one the advisor gives you. Otherwise leave it empty. |
+| `ucre_listing_market` | Location ID as a string. Use `ucre-subscriber/list-locations` when available, or reuse a confirmed ID. Otherwise leave it empty. |
 | `ucre_date_listed` | `YYYYMMDD` |
 
 **Price**
@@ -89,7 +89,7 @@ No other parameters are accepted. An extra key is rejected.
 | `ucre_exec_summary` | Three to five factual sentences |
 | `ucre_video_url`, `ucre_matterport_url`, `ucre_landid_map_url` | Full web addresses |
 | `ucre_external_url` | Link to the listing on an outside listing site |
-| `ucre_map_pin` | Leave empty unless the advisor gives coordinates |
+| `ucre_map_pin` | Leave empty unless the agent gives coordinates |
 
 **After closing**
 
@@ -98,7 +98,7 @@ No other parameters are accepted. An extra key is rejected.
 | `ucre_date_closed` | `YYYYMMDD` |
 | `ucre_closed_price` | Do not write. Private. |
 
-Do not write `ucre_internal_notes` or `ucre_seller_motivation` unless the advisor asks.
+Do not write `ucre_internal_notes` or `ucre_seller_motivation` unless the agent asks.
 
 ## 4. Subtype fields
 
@@ -154,12 +154,15 @@ The public write-up goes in a separate `copy` object, not in `fields`.
 | Copy key | What it is | Shape |
 |---|---|---|
 | `ucre_listings_property_description` | Property Description, 150 to 250 words | HTML (`<p>`, `<ul>`, `<li>`, `<strong>`) |
+| `ucre_listings_buyer_personas` | Buyer profiles supported by the property facts | HTML |
+| `ucre_listings_hbu_analysis` | Highest and best use supported by the property facts | HTML |
 | `ucre_highlights` | Highlight bullets | Rows `[{"highlight": "..."}]`, up to 50 (use three to six) |
 | `ucre_seo_title` | Search title | Plain, 60 characters or fewer |
 | `ucre_seo_description` | Search description | Plain, 160 characters or fewer |
 
-Other copy keys exist. Leave them empty unless the advisor asks: `ucre_listings_buyer_personas`,
-`ucre_listings_hbu_analysis`, `ucre_listings_financial_summary`,
+Use `ucre_listings_buyer_personas` and `ucre_listings_hbu_analysis` for buyer profiles
+and highest and best use when supported by the facts and the brief. Ask for missing facts.
+Other copy keys include `ucre_listings_financial_summary`,
 `ucre_listings_location_intelligence`, `ucre_listings_talking_points`,
 `ucre_listings_objections`, `ucre_listings_linkedin_post`,
 `ucre_listings_facebook_post`, `ucre_listings_reel_script`, `ucre_listings_hashtags`
@@ -190,8 +193,8 @@ Refused fields come back in `fields_refused` with a reason.
 
 `get-listings` returns `ucre_listing_agent` (read only), so you can see who the primary
 agent is. A listing created by the Director account
-starts with no primary agent. A listing created by an advisor's own login starts with
-that advisor as primary agent.
+starts with no primary agent. A listing created by an agent's own login starts with
+that agent as primary agent.
 
 ## 7. Deal (Track Record) fields the connector will save
 
@@ -206,12 +209,12 @@ Post type `deals`. Public address `/track-record/<slug>/`.
 | `ucre_deals_city`, `ucre_deals_state` | City; two-letter state |
 | `ucre_deals_sf` | Building square feet, digits |
 | `ucre_deals_close_date` | `YYYYMMDD`. Required: do not create a deal without it. |
-| `ucre_deals_confidential` | `"1"` = price hidden. Always `"1"` unless the advisor says the client approved showing it. |
-| `ucre_deals_value` | Dollars, digits. Only if the advisor gives it. |
+| `ucre_deals_confidential` | `"1"` = price hidden. Always `"1"` unless the agent says the client approved showing it. |
+| `ucre_deals_value` | Dollars, digits. Only if the agent gives it. |
 | `ucre_deals_value_type` | `sale_price`, `total_lease`, `annual_rent` |
 | `ucre_deals_listing` | The listing's ID as a string |
 | `ucre_deals_case_study` | A case study's ID as a string |
-| `ucre_deals_client_name` | Leave empty unless the advisor says the client approved being named |
+| `ucre_deals_client_name` | Leave empty unless the agent says the client approved being named |
 
 Will not save: the team members on the deal (`ucre_deals_agents`), the deal's write-up
 (`ucre_deals_summary`, `ucre_deals_narrative` and the rest), lease term and rate. A
@@ -221,7 +224,7 @@ photo goes on with `request-media-upload` using `"field": "featured_image"`.
 
 - Director account: everything, on every listing and deal, including the
   write-up.
-- Advisor account: own listings and deals only, including the write-up, publish and
+- Agent account: own listings and deals only, including the write-up, publish and
   photos.
 - Staff account: draft listings only, including the write-up while it is an own draft.
   No publish, no photos, no deals.

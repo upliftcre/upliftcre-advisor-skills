@@ -56,7 +56,7 @@ Other copy keys exist (`ucre_articles_hook`, `ucre_article_key_takeaways`,
 `ucre_articles_summary`, `ucre_articles_linkedin_post`, `ucre_articles_email_teaser`,
 `ucre_articles_author_byline`, `ucre_articles_implications`,
 `ucre_articles_advisor_take`, `ucre_articles_action_items`,
-`ucre_articles_email_alert`). Leave them empty unless the advisor asks.
+`ucre_articles_email_alert`). Leave them empty unless the agent asks.
 
 Rules the site enforces:
 - **Update needs a fingerprint.** `update-articles` with `copy` must also send
@@ -75,21 +75,22 @@ Rules the site enforces:
 
 | Thing | Where on the edit page |
 |---|---|
-| Category | Categories box. The connector cannot set categories. |
-| Author | "Author" (choose the advisor). The site refuses `ucre_articles_author`. |
+| Author | "Author" (choose the agent). The site refuses `ucre_articles_author`. |
 
 There is no excerpt field: the site makes the short preview from the start of the
 article, so make the first lines count.
 
 ## Categories
 
-The connector cannot read or set categories, and every site has its own list. Suggest
-one to three in plain words (for example "Land" or "Leasing"). The person picks from
-the site's own list on the edit page.
+Use `ucre-subscriber/list-article-categories` with `{"search":""}` to list choices.
+After the agent picks, use `ucre-subscriber/set-article-categories` with `post_id`
+and `categories`. It replaces the category list. For a live article send
+`expect_status` from the latest read after showing the change and getting a yes.
+Access depends on the login; do not work around a refusal.
 
 ## Who can do what
 
 - Director account: everything above, including saving the text and publishing.
 - Staff account: draft and edit own drafts only, including saving the text while it is
   a draft. No publish, no photo upload.
-- Advisor account: no article abilities at all today.
+- Agent account: no article abilities at all today.
