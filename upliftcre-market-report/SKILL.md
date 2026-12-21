@@ -5,19 +5,20 @@ description: Turns a quarter's market numbers for one area and one property type
 
 # UpliftCRE market report
 
-Version: 2.0 (2026-12-21)
+Version: 2.1 (2026-12-20)
 
 ## Start every job
 
 Call `ucre-subscriber/get-started` first, then `ucre-subscriber/get-ai-brief`
 with `{"type":"market-reports"}`. Follow the brief's rules and retain its `rules_hash`.
 Before saving copy, fetch the brief again and compare `rules_hash`; if it changed,
-read the new rules and revise the copy before saving. If the brief is refused,
-do not work around the permission; tell the agent and stop the writing job.
+read the new rules and revise the copy before saving. If Staff cannot read the brief, continue with the work their login is allowed to do;
+do not invent rules or work around the refusal. For other roles, if the brief is
+refused, explain and stop the writing job.
 
 Before any change to a live post, read it, show the change, obtain a clear yes,
-and send `expect_status` with the status just read (normally `publish`). This applies to live updates and attachments that accept that input. For a tool
-that does not accept `expect_status`, do not use it on a live post; explain the limit.
+and send `expect_status` with the status just read (normally `publish`). Send `expect_status` only when that tool accepts it. For tools without it,
+read the item, show the proposed change and obtain a clear yes before acting.
 To take a live post off the site, confirm with the agent, then call
 `ucre-subscriber/unpublish-market-reports` with `{"post_id": <id>}`; it returns to draft.
 
@@ -32,7 +33,6 @@ the fact sheet comes only from the data the agent gave you.**
 
 ## What this connection can and cannot do (read this first)
 
-Checked against the platform code on 2026-10-22:
 
 - The connector **can** create the report's draft with its area, property type,
   quarter and "data as of" date.
@@ -226,8 +226,7 @@ publish: the saved text is showing. Read it back, check the numbers, and say so.
 - **The site's voice.** Write in the voice from `get-site-options`. If a voice note
   conflicts with a rule here, the rule wins.
 - **People and titles.** Never call anyone a broker unless they tell you they hold a
-  broker license: the brokerage company is the broker. In Texas, a licensed sales agent
-  is an "agent", never a "broker". "Broker opinion of value" is a service name and is
+  broker license: the brokerage company is the broker. In Texas, use "agent" for a licensed sales agent unless they say they are a broker. "Broker opinion of value" is a service name and is
   fine. Never give anyone a title they did not give you.
 - **Describe markets, not people.** Never describe who lives somewhere.
 - **Phone.** No phone numbers in the report.

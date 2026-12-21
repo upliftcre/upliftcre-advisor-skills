@@ -5,7 +5,7 @@ description: Helps an agent manage testimonials on their UpliftCRE website throu
 
 # Testimonials
 
-Version: 2.0 (2026-12-21)
+Version: 2.1 (2026-12-20)
 
 Call `ucre-subscriber/get-started` first. Use the connector tools ending in `mcp-adapter-discover-abilities`, `mcp-adapter-get-ability-info`, and `mcp-adapter-execute-ability`; execute with `ability_name` and `parameters`. Check the signed-in account and discover the tools before acting. Directors can manage testimonials. Agents and staff cannot manage testimonials through these tools. Required capabilities and ownership still apply. If refused, explain and stop; never work around the check.
 

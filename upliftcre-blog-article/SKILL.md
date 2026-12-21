@@ -5,19 +5,20 @@ description: Writes a blog article for the agent's UpliftCRE website in the site
 
 # UpliftCRE blog article
 
-Version: 2.0 (2026-12-21)
+Version: 2.1 (2026-12-20)
 
 ## Start every job
 
 Call `ucre-subscriber/get-started` first, then `ucre-subscriber/get-ai-brief`
 with `{"type":"articles"}`. Follow the brief's rules and retain its `rules_hash`.
 Before saving copy, fetch the brief again and compare `rules_hash`; if it changed,
-read the new rules and revise the copy before saving. If the brief is refused,
-do not work around the permission; tell the agent and stop the writing job.
+read the new rules and revise the copy before saving. If Staff cannot read the brief, continue with the work their login is allowed to do;
+do not invent rules or work around the refusal. For other roles, if the brief is
+refused, explain and stop the writing job.
 
 Before any change to a live post, read it, show the change, obtain a clear yes,
-and send `expect_status` with the status just read (normally `publish`). This applies to live updates and attachments that accept that input. For a tool
-that does not accept `expect_status`, do not use it on a live post; explain the limit.
+and send `expect_status` with the status just read (normally `publish`). Send `expect_status` only when that tool accepts it. For tools without it,
+read the item, show the proposed change and obtain a clear yes before acting.
 To take a live post off the site, confirm with the agent, then call
 `ucre-subscriber/unpublish-articles` with `{"post_id": <id>}`; it returns to draft.
 
@@ -29,7 +30,6 @@ things the way you would to a busy owner.
 
 ## What this connection can and cannot do (read this first)
 
-Checked against the platform code on 2026-10-22.
 
 **Can do:** save the draft with its title and brief; save the **article text**, the
 **search title** and the **search description** straight onto the draft; add a photo;
@@ -152,6 +152,7 @@ text") before the first save. In short:
 ```json
 {
   "post_id": 12345,
+  "expect_status": "<post_status from latest read>",
   "copy_fingerprint": "<from the get-articles answer>",
   "copy": {
     "post_content": "<the whole article as HTML: TL;DR, sections, common questions, terms used, closing line>",
@@ -202,7 +203,7 @@ If `ucre-subscriber/request-media-upload` is available and they have a real phot
 it with `{"post_id": <id>, "field": "featured_image"}`. Give the upload link from the
 answer and ask them to say when it is uploaded. The link lasts about 10 minutes. Then
 call `ucre-subscriber/attach-media` with `{"tokens": [...], "post_id": <id>,
-"field": "featured_image"}` using the tokens from the first answer. JPG, PNG or WebP only.
+"field": "featured_image", "expect_status": "<status from latest read>"}` using the tokens from the first answer. JPG, PNG or WebP only.
 
 ### 11. Publish only on a clear yes
 Call `get-articles` and check the article text is on the draft (`copy` →
@@ -224,8 +225,7 @@ yes), or on the edit page.
   conflicts with a rule here, the rule wins.
 - **People and titles.** Use the title each person uses on their team page, or the one
   the agent gives you. Never call anyone a broker unless they tell you they hold a
-  broker license: the brokerage company is the broker. In Texas, a licensed sales agent
-  is an "agent", never a "broker". "Broker opinion of value" is a service name and is
+  broker license: the brokerage company is the broker. In Texas, use "agent" for a licensed sales agent unless they say they are a broker. "Broker opinion of value" is a service name and is
   fine. Never give anyone a title they did not give you (CEO, founder, principal). Never
   present someone without a license as an agent.
 - **Never name the data vendor.** Do not name any paid data service or listing database

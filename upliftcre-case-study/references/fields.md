@@ -89,7 +89,7 @@ Sending these in `fields` is refused (`ucre_cs_list_price`, `ucre_cs_agent`,
 
 The site also has its own Case Study Builder (The Deal, Materials, Your Story,
 Generate, Review). If the agent would rather record the story and let the site write it, that
-is his choice; the same rules on names and prices apply to what it writes.
+is their choice; the same rules on names and prices apply to what it writes.
 
 ## Deal fields you will read with `get-deals`
 

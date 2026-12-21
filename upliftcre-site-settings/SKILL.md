@@ -5,7 +5,7 @@ description: Helps an agent review and update supported website settings through
 
 # Site settings
 
-Version: 2.0 (2026-12-21)
+Version: 2.1 (2026-12-20)
 
 Call `ucre-subscriber/get-started` first. Use the connector tools ending in `mcp-adapter-discover-abilities`, `mcp-adapter-get-ability-info`, and `mcp-adapter-execute-ability`; execute with `ability_name` and `parameters`. Discover access before acting. Directors, agents and staff can read brand options. Only a director with site settings access can change the allowed options. Do not work around a refusal.
 

@@ -5,19 +5,20 @@ description: Writes up a closed deal as a case study for the agent's UpliftCRE w
 
 # UpliftCRE case study
 
-Version: 2.0 (2026-12-21)
+Version: 2.1 (2026-12-20)
 
 ## Start every job
 
 Call `ucre-subscriber/get-started` first, then `ucre-subscriber/get-ai-brief`
 with `{"type":"case-studies"}`. Follow the brief's rules and retain its `rules_hash`.
 Before saving copy, fetch the brief again and compare `rules_hash`; if it changed,
-read the new rules and revise the copy before saving. If the brief is refused,
-do not work around the permission; tell the agent and stop the writing job.
+read the new rules and revise the copy before saving. If Staff cannot read the brief, continue with the work their login is allowed to do;
+do not invent rules or work around the refusal. For other roles, if the brief is
+refused, explain and stop the writing job.
 
 Before any change to a live post, read it, show the change, obtain a clear yes,
-and send `expect_status` with the status just read (normally `publish`). This applies to live updates and attachments that accept that input. For a tool
-that does not accept `expect_status`, do not use it on a live post; explain the limit.
+and send `expect_status` with the status just read (normally `publish`). Send `expect_status` only when that tool accepts it. For tools without it,
+read the item, show the proposed change and obtain a clear yes before acting.
 To take a live post off the site, confirm with the agent, then call
 `ucre-subscriber/unpublish-case-studies` with `{"post_id": <id>}`; it returns to draft.
 
@@ -32,7 +33,6 @@ unless the agent says the client approved it.**
 
 ## What this connection can and cannot do (read this first)
 
-Checked against the platform code on 2026-10-22.
 
 **Can do:** create the case study as a draft; save its facts (place, deal type,
 property type, closing date, which side the agent was on); link it to the listing;
@@ -192,6 +192,7 @@ story") before the first save.
 ```json
 {
   "post_id": 12345,
+  "expect_status": "<post_status from latest read>",
   "copy_fingerprint": "<from the get-case-studies answer>",
   "copy": {
     "ucre_case_study_headline": "<plain text, no HTML>",
@@ -259,7 +260,7 @@ Main photo: `request-media-upload` with `{"post_id": <id>, "field":
 "ucre_cs_featured_image"}`. More photos: `"field": "ucre_cs_gallery"` with `"count"`.
 Give the upload link (it lasts about 10 minutes). When they say the photos are
 uploaded, call `attach-media` with `{"tokens": [...], "post_id": <id>, "field": "<same
-field>"}`. JPG, PNG or WebP. Never use a photo that shows the client unless the agent
+field>", "expect_status": "<status from latest read>"}`. JPG, PNG or WebP. Never use a photo that shows the client unless the agent
 says the client agreed.
 
 ### 10. Publish only when the text is there and the agent says yes
@@ -275,7 +276,7 @@ Call `get-case-studies` and check that `ucre_case_study_headline`,
 
 Publish only on a clear yes in the chat: `publish-case-studies` with
 `{"post_id": <id>}`. Then link the deal: `update-deals` with
-`{"post_id": <deal id>, "fields": {"ucre_deals_case_study": "<case study ID>"}}`.
+`{"post_id": <deal id>, "expect_status": "<status from latest deal read>", "fields": {"ucre_deals_case_study": "<case study ID>"}}`.
 Give the `permalink`. There is no delete from here.
 
 ## House rules
@@ -293,8 +294,7 @@ Give the `permalink`. There is no delete from here.
   conflicts with a rule here, the rule wins.
 - **People and titles.** Use the title each person uses on their team page, or the one
   the agent gives you. Never call anyone a broker unless they tell you they hold a
-  broker license: the brokerage company is the broker. In Texas, a licensed sales agent
-  is an "agent", never a "broker". "Broker opinion of value" is a service name and is
+  broker license: the brokerage company is the broker. In Texas, use "agent" for a licensed sales agent unless they say they are a broker. "Broker opinion of value" is a service name and is
   fine. Never give anyone a title they did not give you. Never present someone without
   a license as an agent.
 - **Clear writing.** Short sentences, everyday words. Explain a trade term the first

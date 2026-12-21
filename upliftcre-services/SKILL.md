@@ -5,9 +5,9 @@ description: Helps an agent manage services on their UpliftCRE website through t
 
 # Services
 
-Version: 2.0 (2026-12-21)
+Version: 2.1 (2026-12-20)
 
-Call `ucre-subscriber/get-started` first. Use the connector tools ending in `mcp-adapter-discover-abilities`, `mcp-adapter-get-ability-info`, and `mcp-adapter-execute-ability`; execute with `ability_name` and `parameters`. Check the signed-in account and discover the tools before acting. Directors can manage services. Agents and staff cannot manage service records through these tools. Required capabilities and ownership still apply. If refused, explain and stop; never work around the check.
+Call `ucre-subscriber/get-started` first, then `ucre-subscriber/get-ai-brief` with `{"type":"services"}`. Follow its rules and retain `rules_hash`. Before saving copy, read the brief again and compare `rules_hash`; if it changed, use the new rules and revise. If the brief is refused, explain and stop the writing job. Use the connector tools ending in `mcp-adapter-discover-abilities`, `mcp-adapter-get-ability-info`, and `mcp-adapter-execute-ability`; execute with `ability_name` and `parameters`. Check the signed-in account and discover the tools before acting. Directors can manage services. Agents and staff cannot manage service records through these tools. Required capabilities and ownership still apply. If refused, explain and stop; never work around the check.
 
 1. Find the record with `ucre-subscriber/list-services` using `{"post_status":"any","per_page":200}`, then read it with `ucre-subscriber/get-services` using its `post_id`. Check further pages when needed. Confirm which record the agent means.
 2. Ask for missing facts and show the proposed text. Use confirmed facts about the service and avoid promises.

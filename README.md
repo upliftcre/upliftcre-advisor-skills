@@ -1,20 +1,26 @@
-# UpliftCRE advisor skills
+# UpliftCRE agent skills
 
 Claude skills and offering memorandum templates for commercial real estate advisors.
 
-Four skills work with an UpliftCRE website. Each one teaches Claude how to do one
+Ten skills work with an UpliftCRE website. Each one teaches Claude how to do one
 website job through the site's connector, in the site's own voice, with drafts first
-and nothing published without the advisor's yes. A fifth skill builds a branded OM
+and nothing published without the agent's yes. A separate skill builds a branded OM
 from five brand templates (see below).
 
-Checked against the UpliftCRE platform on 2026-10-22.
+The connector tools available depend on the login and site.
 
 | Skill | Claude saves on the site | A person still does |
 |---|---|---|
 | `upliftcre-blog-article` | Draft with title and brief; article text; search title and description; photo | Pick the category; set the author |
 | `upliftcre-market-report` | Draft with area, type, quarter, data date; every report section, the number strip, charts, FAQ, method note, search text | Set the market area, when no ID is known |
 | `upliftcre-listing` | Draft with all facts; facts from the OM; description, highlights, search text; photos; sold/leased; Track Record deal | Set Primary Agent and Co-Agent; upload the OM; check the map pin; set the market area, when no ID is known |
-| `upliftcre-case-study` | Draft with facts, listing link and private notes; the story; permission switches, lead agent, team and asking price; photos; deal link | Nothing |
+| `upliftcre-case-study` | Draft with facts, listing link and story; permission switches and deal link | Review the draft |
+| `upliftcre-services` | Service pages | Review the draft |
+| `upliftcre-property-types` | Existing property type pages | Review the draft |
+| `upliftcre-agent-bio` | Agent profiles | Review the draft |
+| `upliftcre-deals` | Track Record deals | Review privacy settings |
+| `upliftcre-testimonials` | Testimonials | Confirm the client approved their words |
+| `upliftcre-site-settings` | Supported site settings | Confirm the change |
 
 ## Offering memorandum (OM) templates
 
@@ -48,8 +54,8 @@ directly), and install `cre-offering-memorandum.zip` from `dist/`.
   change and waits for a yes. Text changes need a fresh read, so nobody's edit is
   overwritten by accident.
 - **Nothing invented.** No made-up numbers, quotes, clients or property facts. A market
-  report uses only the numbers the advisor supplies, checked one by one.
-- **Clients and prices stay private** unless the advisor says the client approved.
+  report uses only the numbers the agent supplies, checked one by one.
+- **Clients and prices stay private** unless the agent says the client approved.
 - **Your site's voice.** Each skill reads the firm name, brokerage brand, market and voice
   notes from the site at the start.
 
@@ -78,7 +84,7 @@ and changes nothing.
 
 ## Who can use which skill
 
-| Skill | Director | Advisor login | Staff login |
+| Skill | Director | Agent login | Staff login |
 |---|---|---|---|
 | Blog article | Yes, incl. text and publish | No article access today | Own drafts, incl. text |
 | Market report | Yes, incl. text | No | No |

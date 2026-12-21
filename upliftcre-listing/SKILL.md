@@ -5,19 +5,20 @@ description: Adds or updates a commercial property listing on the agent's Uplift
 
 # UpliftCRE listing
 
-Version: 2.0 (2026-12-21)
+Version: 2.1 (2026-12-20)
 
 ## Start every job
 
 Call `ucre-subscriber/get-started` first, then `ucre-subscriber/get-ai-brief`
 with `{"type":"listings"}`. Follow the brief's rules and retain its `rules_hash`.
 Before saving copy, fetch the brief again and compare `rules_hash`; if it changed,
-read the new rules and revise the copy before saving. If the brief is refused,
-do not work around the permission; tell the agent and stop the writing job.
+read the new rules and revise the copy before saving. If Staff cannot read the brief, continue with the work their login is allowed to do;
+do not invent rules or work around the refusal. For other roles, if the brief is
+refused, explain and stop the writing job.
 
 Before any change to a live post, read it, show the change, obtain a clear yes,
-and send `expect_status` with the status just read (normally `publish`). This applies to live updates and attachments that accept that input. For a tool
-that does not accept `expect_status`, do not use it on a live post; explain the limit.
+and send `expect_status` with the status just read (normally `publish`). Send `expect_status` only when that tool accepts it. For tools without it,
+read the item, show the proposed change and obtain a clear yes before acting.
 To take a live post off the site, confirm with the agent, then call
 `ucre-subscriber/unpublish-listings` with `{"post_id": <id>}`; it returns to draft.
 
@@ -28,7 +29,6 @@ error codes. Facts first, no hype.
 
 ## What this connection can and cannot do (read this first)
 
-Checked against the platform code on 2026-10-22.
 
 **Can do:** create the listing as a draft; save its facts (status, type, address, size,
 price, zoning, taxes and more); fill empty facts read from a document; save the
@@ -154,7 +154,19 @@ page.").
 
 Voice: plain and factual, in the site's own voice notes. "4.93 acres with 444 feet of
 frontage on Highway 46", not "rare opportunity". A buyer should confirm zoning and
-rules himself: say so instead of promising a use.
+rules themselves: say so instead of promising a use.
+
+### Highest and best use and buyer profiles
+
+Use only facts the agent provided or confirmed. Review the property type, size,
+location, access, zoning, utilities, existing use and any stated constraints. Ask for
+missing details that matter. Explain plausible uses and the facts supporting each;
+identify unknown zoning, legal, physical, timing and financial limits. Do not claim a
+use is permitted, feasible or the best choice without verified support. Identify likely
+buyer types by business need and property fit, never by protected traits; explain the
+fit and unanswered questions for each. Do not invent demand, returns, values or costs.
+Ask the agent to review the analysis and profiles before saving. Use the brief's field
+rules and `copy` keys `ucre_listings_hbu_analysis` and `ucre_listings_buyer_personas`.
 
 ### 5b. Save the write-up onto the listing
 The write-up goes in a separate `copy` part. Read `references/fields.md` ("Saving the
@@ -172,6 +184,7 @@ write-up") before the first save.
 ```json
 {
   "post_id": 12345,
+  "expect_status": "<post_status from latest read>",
   "copy_fingerprint": "<from the get-listings answer>",
   "copy": {
     "ucre_listings_property_description": "<p>...</p><p>...</p>",
@@ -208,7 +221,7 @@ Ask for the photos. For the main photo call `request-media-upload` with
 `{"post_id": <id>, "field": "ucre_gallery", "count": <how many>}` (up to 20 per
 request, 30 on a listing). Give the upload link from the answer. It lasts about 10
 minutes. When they say the photos are uploaded, call `attach-media` with
-`{"tokens": [...], "post_id": <id>, "field": "<same field>"}`. JPG, PNG or WebP, up to
+`{"tokens": [...], "post_id": <id>, "field": "<same field>", "expect_status": "<status from latest read>"}`. JPG, PNG or WebP, up to
 10 MB each. Say if any photo was rejected.
 
 ### 7. Read it back and summarise
@@ -246,7 +259,7 @@ back, show the change, get a yes, then save).
 ### "Mark it sold" (or leased, or under contract)
 1. Confirm the property and the new status: `Under Contract`, `Sold` or `Leased`.
 2. For Sold or Leased, ask for the closing date if they did not give it.
-3. `update-listings` with `{"ucre_listing_status": "Sold", "ucre_date_closed": "YYYYMMDD"}`.
+3. Read the listing, then call `update-listings` with `{"post_id": <id>, "expect_status": "<status from latest read>", "fields": {"ucre_listing_status": "Sold", "ucre_date_closed": "YYYYMMDD"}}`.
 4. **Do not record the closed price on the listing**, even if they tell you. It stays
    private.
 5. Then offer: "Want me to add it to the Track Record? The price stays private."
@@ -273,8 +286,7 @@ accounts only).
   conflicts with a rule here, the rule wins.
 - **People and titles.** Use the title each person uses on their team page, or the one
   the agent gives you. Never call anyone a broker unless they tell you they hold a
-  broker license: the brokerage company is the broker. In Texas, a licensed sales agent
-  is an "agent", never a "broker". "Broker opinion of value" is a service name and is
+  broker license: the brokerage company is the broker. In Texas, use "agent" for a licensed sales agent unless they say they are a broker. "Broker opinion of value" is a service name and is
   fine. Never give anyone a title they did not give you (CEO, founder, principal). Never
   present someone without a license as an agent.
 - **No promises.** No guaranteed outcomes. Never "maximum exposure", "proven track
