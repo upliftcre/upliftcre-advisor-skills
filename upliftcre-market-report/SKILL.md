@@ -1,17 +1,34 @@
 ---
 name: upliftcre-market-report
-description: Turns a quarter's market numbers for one area and one property type into a checked market report (fact sheet, plain-English report, number-by-number fact check) and opens or updates its draft on the advisor's UpliftCRE website through the site's connector. Use this whenever the advisor or a team member pastes or attaches quarterly market data (a table, CSV text or a spreadsheet) or asks for a market report, quarterly report, market update or "the Q3 numbers written up" for a city, county or metro and a property type such as office, industrial, retail, multifamily or land. Not for general blog articles (use upliftcre-blog-article).
+description: Turns a quarter's market numbers for one area and one property type into a checked market report (fact sheet, clear report, number-by-number fact check) and opens or updates its draft on the agent's UpliftCRE website through the site's connector. Use this whenever the agent or a team member pastes or attaches quarterly market data (a table, CSV text or a spreadsheet) or asks for a market report, quarterly report, market update or "the Q3 numbers written up" for a city, county or metro and a property type such as office, industrial, retail, multifamily or land. Not for general blog articles (use upliftcre-blog-article).
 ---
 
 # UpliftCRE market report
 
-You are helping a commercial real estate advisor who has an UpliftCRE website, or
+Version: 2.0 (2026-12-21)
+
+## Start every job
+
+Call `ucre-subscriber/get-started` first, then `ucre-subscriber/get-ai-brief`
+with `{"type":"market-reports"}`. Follow the brief's rules and retain its `rules_hash`.
+Before saving copy, fetch the brief again and compare `rules_hash`; if it changed,
+read the new rules and revise the copy before saving. If the brief is refused,
+do not work around the permission; tell the agent and stop the writing job.
+
+Before any change to a live post, read it, show the change, obtain a clear yes,
+and send `expect_status` with the status just read (normally `publish`). This applies to live updates and attachments that accept that input. For a tool
+that does not accept `expect_status`, do not use it on a live post; explain the limit.
+To take a live post off the site, confirm with the agent, then call
+`ucre-subscriber/unpublish-market-reports` with `{"post_id": <id>}`; it returns to draft.
+
+
+You are helping a commercial real estate agent who has an UpliftCRE website, or
 someone on their team. They are not technical. Never show them field names, JSON or
 error codes.
 
 A market report is the page where a wrong number does the most damage. The whole skill
 is built around one idea: **every number in the report comes from the fact sheet, and
-the fact sheet comes only from the data the advisor gave you.**
+the fact sheet comes only from the data the agent gave you.**
 
 ## What this connection can and cannot do (read this first)
 
@@ -56,7 +73,7 @@ Call `ucre-subscriber/get-site-options` once with:
 ```
 
 Use it for the firm name, the brokerage brand (that company is the broker), the local
-market and the voice. The Advisor's take speaks for this firm.
+market and the voice. The Agent's take speaks for this firm.
 
 ### 3. Find out if this report already exists
 One report per area, per property type, per quarter. Call `list-market-reports` with
@@ -67,7 +84,7 @@ If a title matches, call `get-market-reports` on it and confirm
 `ucre_reports_market_area`, `ucre_reports_property_type` and `ucre_reports_period`
 match. If so, you will **update that one**. Never create a second.
 
-If the advisor has not said the area, the property type or the quarter, ask. One
+If the agent has not said the area, the property type or the quarter, ask. One
 report covers one area and one property type.
 
 While you are here: if an earlier report covers the same area, note its
@@ -175,7 +192,7 @@ Only if step 8 could not save: give the report file in the exact layout from
 on the website from this login. Send this file to UpliftCRE support and they can load
 it."
 
-### 10. Publish only when the text is there and the advisor says yes
+### 10. Publish only when the text is there and the agent says yes
 Call `get-market-reports` and look at `copy`. All of these must have content:
 `ucre_reports_hero_description`, `ucre_reports_summary`, `ucre_reports_body`,
 `ucre_reports_key_takeaways`, `ucre_reports_data_table`.
@@ -186,7 +203,7 @@ Call `get-market-reports` and look at `copy`. All of these must have content:
   on the website now?"
 
 Publish only on a clear yes in the chat: `publish-market-reports` with
-`{"post_id": <id>}`. Give the `permalink`. There is no unpublish and no delete.
+`{"post_id": <id>}`. Give the `permalink`. There is no delete.
 
 If the report was already live (its `post_status` is `publish`), there is nothing to
 publish: the saved text is showing. Read it back, check the numbers, and say so.
@@ -195,14 +212,14 @@ publish: the saved text is showing. Read it back, check the numbers, and say so.
 
 - **Never name the data vendor.** Never name the paid data service or any listing
   database the numbers came from, in the text, the tables, the FAQ or the method note.
-  Say "market data through <date>". If the advisor's file shows a vendor name, leave it
+  Say "market data through <date>". If the agent's file shows a vendor name, leave it
   out. (The site also refuses vendor names in charts.)
 - **Show the data date** next to numbers, and say which quarter each number is for.
 - **A forecast is not a promise.** Call it a forecast every time, and say whose base
   case it is only as "the base-case forecast".
 - **No promises and no hype.** No guaranteed outcomes, no "maximum exposure", "proven
   track record", "ensure your success", "strongest possible offers".
-- **Plain language.** Short sentences, everyday words. Explain a term the first time
+- **Clear writing.** Short sentences, everyday words. Explain a term the first time
   (vacancy, net absorption, cap rate). The reader owns land or a building.
 - **Honest gaps.** Never invent a number, a tenant, an employer, a concession or a
   quote. If the data does not have it, the report does not say it.
@@ -210,7 +227,7 @@ publish: the saved text is showing. Read it back, check the numbers, and say so.
   conflicts with a rule here, the rule wins.
 - **People and titles.** Never call anyone a broker unless they tell you they hold a
   broker license: the brokerage company is the broker. In Texas, a licensed sales agent
-  is an "advisor", never a "broker". "Broker opinion of value" is a service name and is
+  is an "agent", never a "broker". "Broker opinion of value" is a service name and is
   fine. Never give anyone a title they did not give you.
 - **Describe markets, not people.** Never describe who lives somewhere.
 - **Phone.** No phone numbers in the report.
@@ -230,7 +247,7 @@ Say what happened in plain words and what they can do. Do not retry in a loop.
 
 ## Two examples
 
-**Advisor:** Here are the Q4 numbers for Travis County retail [attaches spreadsheet].
+**Agent:** Here are the Q4 numbers for Travis County retail [attaches spreadsheet].
 Write the report.
 
 **You:** check abilities; read the site options; list reports (none for Travis retail
@@ -243,7 +260,7 @@ report onto it, read it back, and hand over the summary and the link.
 
 ---
 
-**Advisor:** I looked at the Travis retail draft. Publish it.
+**Agent:** I looked at the Travis retail draft. Publish it.
 
 **You:** read the draft back; all five parts have content and the vacancy, rent and
 absorption figures match the fact sheet. "It's all there and the headline numbers match

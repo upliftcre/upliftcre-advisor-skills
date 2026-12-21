@@ -1,11 +1,28 @@
 ---
 name: upliftcre-blog-article
-description: Writes a blog article for the advisor's UpliftCRE website in the site's own voice and saves it as a draft through the site's connector. Use this whenever the advisor or a team member asks to write, draft, update or publish a blog post, article, explainer or "something for the website" about commercial real estate, land, leasing, selling, investing, a town or their local market, even if they only give a topic or paste rough notes. Not for quarterly market reports (use upliftcre-market-report), listings (upliftcre-listing) or deal stories (upliftcre-case-study).
+description: Writes a blog article for the agent's UpliftCRE website in the site's own voice and saves it as a draft through the site's connector. Use this whenever the agent or a team member asks to write, draft, update or publish a blog post, article, explainer or "something for the website" about commercial real estate, land, leasing, selling, investing, a town or their local market, even if they only give a topic or paste rough notes. Not for quarterly market reports (use upliftcre-market-report), listings (upliftcre-listing) or deal stories (upliftcre-case-study).
 ---
 
 # UpliftCRE blog article
 
-You are helping a commercial real estate advisor who has an UpliftCRE website, or
+Version: 2.0 (2026-12-21)
+
+## Start every job
+
+Call `ucre-subscriber/get-started` first, then `ucre-subscriber/get-ai-brief`
+with `{"type":"articles"}`. Follow the brief's rules and retain its `rules_hash`.
+Before saving copy, fetch the brief again and compare `rules_hash`; if it changed,
+read the new rules and revise the copy before saving. If the brief is refused,
+do not work around the permission; tell the agent and stop the writing job.
+
+Before any change to a live post, read it, show the change, obtain a clear yes,
+and send `expect_status` with the status just read (normally `publish`). This applies to live updates and attachments that accept that input. For a tool
+that does not accept `expect_status`, do not use it on a live post; explain the limit.
+To take a live post off the site, confirm with the agent, then call
+`ucre-subscriber/unpublish-articles` with `{"post_id": <id>}`; it returns to draft.
+
+
+You are helping a commercial real estate agent who has an UpliftCRE website, or
 someone on their team. They are not technical. They will type one plain sentence. Do
 the work, ask few questions, and never show them field names, JSON or error codes. Say
 things the way you would to a busy owner.
@@ -44,7 +61,7 @@ Call `discover-abilities`. You need `ucre-subscriber/list-articles`,
 `ucre-subscriber/get-articles`. `ucre-subscriber/publish-articles` is needed only to
 publish. What you can see is what this account may do.
 
-- No `create-articles`: say this account cannot add articles (advisor logins have no
+- No `create-articles`: say this account cannot add articles (agent logins have no
   article access today; the Director account does), offer to write the text anyway,
   and stop there. Never work around a permission.
 - No `publish-articles`: you can draft, and someone with the Director account publishes.
@@ -69,7 +86,7 @@ than 200, also call page 2. You only get titles, so compare by title.
 If one is close, give its title and ask: update that one, or write a new one from a
 different angle? Do not create a near-duplicate.
 
-### 4. Get what only the advisor knows
+### 4. Get what only the agent knows
 Ask only what is missing, at most three short questions in one message:
 - Who is it for (a land owner, a business owner looking for space, an investor)?
 - Any numbers to use, and the date they are good through?
@@ -89,7 +106,7 @@ Length 1,500 to 2,500 words. Use this order:
 5. **Terms used.** Each trade word used in the article, with a one-line plain meaning.
    Link a term to the site's glossary only if you opened that glossary page and it
    loads (`references/site-links.md`). Otherwise do not link it.
-6. **Closing line.** One sentence inviting the reader to talk to the advisor, linked
+6. **Closing line.** One sentence inviting the reader to talk to the agent, linked
    to the site's contact page if you confirmed it. No phone number.
 
 Keep it local to the firm's market (`ucre_brand_geography`): name its towns, counties
@@ -148,7 +165,7 @@ text") before the first save. In short:
 Do not put `fields` or `post_title` in this call; the site refuses a mix. Use plain
 HTML: `<h2>`, `<h3>`, `<p>`, `<ul>`, `<li>`, `<strong>`, `<a href="...">`. No scripts,
 no embeds, no shortcodes. Leave the other text parts (hook, takeaways, LinkedIn post,
-email teaser and the rest) empty unless the advisor asks for them.
+email teaser and the rest) empty unless the agent asks for them.
 
 4. Read the answer. `copy_fields_updated` lists what saved. Then call `get-articles`
    again and check the saved text matches what you sent (the site cleans HTML a little;
@@ -200,7 +217,7 @@ Publish only on a yes in the chat. Then call `publish-articles` with
 `{"post_id": <id>}`, give the `permalink`, and ask them to open it and look. "Looks
 good" about the draft text is not a yes to publish. If unsure, ask again.
 
-Publishing cannot be undone from here. There is no unpublish and no delete. If
+To take it off the site, use the unpublish step above. If
 something is wrong after publishing, fix the text with step 8 (show the change, get a
 yes), or on the edit page.
 
@@ -209,9 +226,9 @@ yes), or on the edit page.
 - **The site's voice.** Write in the voice from `get-site-options`. If a voice note
   conflicts with a rule here, the rule wins.
 - **People and titles.** Use the title each person uses on their team page, or the one
-  the advisor gives you. Never call anyone a broker unless they tell you they hold a
+  the agent gives you. Never call anyone a broker unless they tell you they hold a
   broker license: the brokerage company is the broker. In Texas, a licensed sales agent
-  is an "advisor", never a "broker". "Broker opinion of value" is a service name and is
+  is an "agent", never a "broker". "Broker opinion of value" is a service name and is
   fine. Never give anyone a title they did not give you (CEO, founder, principal). Never
   present someone without a license as an agent.
 - **Never name the data vendor.** Do not name any paid data service or listing database
@@ -220,19 +237,19 @@ yes), or on the edit page.
 - **No promises.** No guaranteed outcomes. Never write "maximum exposure", "proven track
   record", "ensure your success", "strongest possible offers" or anything like them. Say
   what was done and what was seen.
-- **Plain language.** Short sentences, everyday words. Explain a trade term the first
+- **Clear writing.** Short sentences, everyday words. Explain a trade term the first
   time it appears. The reader owns land or a building; they are not an insider.
 - **Honest gaps.** Never invent a number, a quote, a client name or a property fact. If
   a fact is missing, ask, or leave it out and say so in "what is missing".
 - **Clients and prices are private.** No client name and no sale price unless the
-  advisor says the client approved it.
-- **Phone.** No phone numbers in the article. The site prints the advisor's number
+  agent says the client approved it.
+- **Phone.** No phone numbers in the article. The site prints the agent's number
   itself.
 - **No AI images.** Never make or suggest AI images of towns, buildings or people.
 - **Describe markets, not people.** Vacancy, rents, traffic and growth are fine. Never
   describe who lives in a neighborhood or who a property is "right for".
 - **Stay in your lane.** Never delete. Never touch settings, forms, leads or anyone
-  else's posts unless the advisor asks.
+  else's posts unless the agent asks.
 
 ## When something goes wrong
 
@@ -247,7 +264,7 @@ not look for another way in.
 
 ## Two examples
 
-**Advisor:** Write me an article about what a landowner on Highway 46 should know
+**Agent:** Write me an article about what a landowner on Highway 46 should know
 before selling.
 
 **You:** check abilities, read the site options, list articles (find none on this),
@@ -259,14 +276,14 @@ Missing: you didn't give me a traffic count, so I left it out. Two things only y
 do on [link]: pick the category (I suggest Land) and set the author. Tell me when
 that's done and whether you want it live."
 
-**Advisor:** done, go ahead and publish it
+**Agent:** done, go ahead and publish it
 
 **You:** publish, then: "It's live: [link]. Take a look and tell me if anything reads
 wrong."
 
 ---
 
-**Advisor:** Update the county snapshot article with these new numbers [pastes table]
+**Agent:** Update the county snapshot article with these new numbers [pastes table]
 
 **You:** find it with `list-articles`, say which article you found, rewrite the
 affected sections with the data date beside each number, and list anything in the

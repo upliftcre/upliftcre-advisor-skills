@@ -1,11 +1,28 @@
 ---
 name: upliftcre-listing
-description: Adds or updates a commercial property listing on the advisor's UpliftCRE website through the site's connector, from an offering memorandum, flyer, survey or a few typed facts. Use this whenever the advisor or a team member says they have a new listing, attaches an OM, flyer or survey, wants to change a price or detail, add photos, mark a property under contract, sold or leased, or add a closed deal to the Track Record, even if they only give an address. Not for writing the deal's story (use upliftcre-case-study).
+description: Adds or updates a commercial property listing on the agent's UpliftCRE website through the site's connector, from an offering memorandum, flyer, survey or a few typed facts. Use this whenever the agent or a team member says they have a new listing, attaches an OM, flyer or survey, wants to change a price or detail, add photos, mark a property under contract, sold or leased, or add a closed deal to the Track Record, even if they only give an address. Not for writing the deal's story (use upliftcre-case-study).
 ---
 
 # UpliftCRE listing
 
-You are helping a commercial real estate advisor who has an UpliftCRE website, or
+Version: 2.0 (2026-12-21)
+
+## Start every job
+
+Call `ucre-subscriber/get-started` first, then `ucre-subscriber/get-ai-brief`
+with `{"type":"listings"}`. Follow the brief's rules and retain its `rules_hash`.
+Before saving copy, fetch the brief again and compare `rules_hash`; if it changed,
+read the new rules and revise the copy before saving. If the brief is refused,
+do not work around the permission; tell the agent and stop the writing job.
+
+Before any change to a live post, read it, show the change, obtain a clear yes,
+and send `expect_status` with the status just read (normally `publish`). This applies to live updates and attachments that accept that input. For a tool
+that does not accept `expect_status`, do not use it on a live post; explain the limit.
+To take a live post off the site, confirm with the agent, then call
+`ucre-subscriber/unpublish-listings` with `{"post_id": <id>}`; it returns to draft.
+
+
+You are helping a commercial real estate agent who has an UpliftCRE website, or
 someone on their team. They are not technical. Never show them field names, JSON or
 error codes. Facts first, no hype.
 
@@ -71,7 +88,7 @@ Call `list-listings` with `{"post_status": "any", "per_page": 200}`. Titles are
 addresses. If the address is there, call `get-listings` and update that one.
 
 ### 3. Gather the facts
-From the document, from what the advisor typed, or both. You must have these before
+From the document, from what the agent typed, or both. You must have these before
 creating: street address, city, state, ZIP, property type, for sale or for lease (or
 both), and status. Ask for whatever is missing, in one short message. Also ask who the
 primary agent and any co-agent are.
@@ -82,7 +99,7 @@ documents disagree (flyer says 4.9 acres, survey says 4.93), ask which is right.
 
 ### 4. Create the draft
 Call `create-listings` with the title as `<street>, <city>, <ST> <zip>` and the facts
-**the advisor typed or confirmed**: status, sale or lease, type and subtype, address
+**the agent typed or confirmed**: status, sale or lease, type and subtype, address
 parts, price or lease rate, date listed, the market area if you have its ID
 (`references/site-links.md`), and your one-line pitch and summary (step 5). All values
 are strings. Example:
@@ -118,8 +135,8 @@ the document**:
 ```
 
 It fills only empty fields and never overwrites. Read its answer: `applied` saved,
-`skipped_occupied` already had a value (you kept the advisor's), `skipped_invalid` was
-refused (not an allowed fact, or a number outside a sane range). Tell the advisor about
+`skipped_occupied` already had a value (you kept the agent's), `skipped_invalid` was
+refused (not an allowed fact, or a number outside a sane range). Tell the agent about
 refused ones in plain words. Which facts it accepts is listed in `references/fields.md`.
 
 After `create-listings` or `update-listings`, read `fields_refused`. Each refused field
@@ -144,10 +161,10 @@ The write-up goes in a separate `copy` part. Read `references/fields.md` ("Savin
 write-up") before the first save.
 
 1. Call `get-listings`. Keep `copy_fingerprint` from the answer. If the answer has no
-   `copy_fingerprint`, this login may not save the write-up: give the advisor the
+   `copy_fingerprint`, this login may not save the write-up: give the agent the
    description and highlights to paste on the edit page ("Marketing Inputs" and
    "AI-Generated Content" tabs) and say why in one line.
-2. If the listing is already live (`post_status` is `publish`): show the advisor the
+2. If the listing is already live (`post_status` is `publish`): show the agent the
    write-up that is on the page now and exactly what will change, and save only after
    they say yes. It shows at once.
 3. Call `update-listings`:
@@ -168,9 +185,7 @@ write-up") before the first save.
 }
 ```
 
-Do not put `fields` or `post_title` in this call; the site refuses a mix. Leave the
-other write-up parts (buyer profiles, talking points, emails, social posts and the
-rest) empty unless the advisor asks for them.
+Do not put `fields` or `post_title` in this call; the site refuses a mix. Develop highest and best use and buyer profiles from supported facts and the brief; ask when facts are missing.
 
 4. Read the answer. `copy_fields_updated` lists what saved. If `review_flags` has
    `confidential_rent_roll_match`, the text holds a number from the private rent roll:
@@ -178,7 +193,7 @@ rest) empty unless the advisor asks for them.
 
 If the save is refused, nothing was saved:
 - "stale_copy" (someone changed the listing since you read it): read it again. If the
-  write-up on the site changed, show the advisor what changed and ask before
+  write-up on the site changed, show the agent what changed and ask before
   overwriting. Then try once more with the new fingerprint. If it fails again, stop and
   say so.
 - "forbidden": this login may not save the write-up on this listing. Give the text to
@@ -217,7 +232,7 @@ to fix it first.
 
 Then ask: "Do you want this listing live on the website now?" Publish only on a clear
 yes in the chat: `publish-listings` with `{"post_id": <id>}`. Give the `permalink`.
-There is no unpublish and no delete from here.
+There is no delete from here.
 
 ## Changing a live listing
 
@@ -235,16 +250,16 @@ back, show the change, get a yes, then save).
 5. Then offer: "Want me to add it to the Track Record? The price stays private."
 
 ### Add it to the Track Record
-Needs `ucre-subscriber/list-deals`, `create-deals`, `update-deals` (Director or advisor
+Needs `ucre-subscriber/list-deals`, `create-deals`, `update-deals` (Director or agent
 accounts only).
 
 1. `list-deals` with `{"post_status": "any", "per_page": 200}`. If a deal with this
    address exists, `get-deals` and update it instead of making a second one.
-2. Ask what is missing: the closing date (required), and which side the advisor was on
+2. Ask what is missing: the closing date (required), and which side the agent was on
    (seller, buyer, landlord or tenant).
 3. `create-deals`, title the same as the listing's, with the deal fields from
    `references/fields.md`. Always send `"ucre_deals_confidential": "1"` and the link to
-   the listing. Leave the client name empty. Send a price only if the advisor gives
+   the listing. Leave the client name empty. Send a price only if the agent gives
    one, and still with confidential `"1"`, unless they say in the chat that the client
    approved showing it.
 4. Read it back, summarise, and publish with `publish-deals` only on a clear yes.
@@ -255,26 +270,26 @@ accounts only).
 - **The site's voice.** Write in the voice from `get-site-options`. If a voice note
   conflicts with a rule here, the rule wins.
 - **People and titles.** Use the title each person uses on their team page, or the one
-  the advisor gives you. Never call anyone a broker unless they tell you they hold a
+  the agent gives you. Never call anyone a broker unless they tell you they hold a
   broker license: the brokerage company is the broker. In Texas, a licensed sales agent
-  is an "advisor", never a "broker". "Broker opinion of value" is a service name and is
+  is an "agent", never a "broker". "Broker opinion of value" is a service name and is
   fine. Never give anyone a title they did not give you (CEO, founder, principal). Never
   present someone without a license as an agent.
 - **No promises.** No guaranteed outcomes. Never "maximum exposure", "proven track
   record", "ensure your success", "strongest possible offers", "won't last".
-- **Plain language.** Short sentences. Explain a term the first time.
+- **Clear writing.** Short sentences. Explain a term the first time.
 - **Honest gaps.** Never invent a lot size, a zoning, a traffic count, a price or any
   property fact. If it is missing, ask, or leave the field empty and say so.
 - **Show the date** for traffic counts, taxes and other figures that age.
 - **Never name the data vendor** behind any market or comparable figures. Listing
   sites may be named when they say where the property is marketed.
 - **Clients and prices are private.** No seller, buyer or tenant names. No closed price.
-- **Phone.** No phone numbers in the copy. The page prints the advisor's number itself.
+- **Phone.** No phone numbers in the copy. The page prints the agent's number itself.
 - **No AI images.** Real photos only. Never make or suggest AI images of a property.
 - **Describe the property, not people.** Never say who lives nearby or who it is
   "right for" as a group of people.
 - **Stay in your lane.** Never delete. Never touch settings, forms, leads or other
-  people's listings unless the advisor asks.
+  people's listings unless the agent asks.
 
 ## When something goes wrong
 
@@ -290,7 +305,7 @@ Say what happened in plain words and what they can do. Do not retry in a loop.
 
 ## Two examples
 
-**Advisor:** New listing. OM attached. Dana is working it with me.
+**Agent:** New listing. OM attached. Dana is working it with me.
 
 **You:** check abilities; read the site options; list listings (not there); read the
 OM; ask only what it does not say ("Is it Active now or Coming Soon? Who is the primary
@@ -306,7 +321,7 @@ live."
 
 ---
 
-**Advisor:** Mark Plymouth Road sold. Closed last Friday.
+**Agent:** Mark Plymouth Road sold. Closed last Friday.
 
 **You:** find "9706 Plymouth Rd, San Antonio, TX 78216"; "That's 9706 Plymouth Rd,
 closed October 9. I'll mark it Sold on the website now, and it shows right away. OK?"
