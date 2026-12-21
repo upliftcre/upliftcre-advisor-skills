@@ -2,7 +2,7 @@
 
 Claude skills and offering memorandum templates for commercial real estate agents.
 
-Ten skills work with a UpliftCRE website. Each one teaches Claude how to do one
+Ten skills work with an UpliftCRE website. Each one teaches Claude how to do one
 website job through the site's connector, in the site's own voice, with drafts first
 and nothing published without the agent's yes. A separate skill builds a branded OM
 from five brand templates (see below).
@@ -14,7 +14,7 @@ The connector tools available depend on the login and site.
 | `upliftcre-blog-article` | Draft with title and brief; article text; search title and description; photo; category where allowed | Set the author |
 | `upliftcre-market-report` | Draft with area, type, quarter, data date; every report section, the number strip, charts, FAQ, method note, search text | Set the market area, when no ID is known |
 | `upliftcre-listing` | Draft with all facts; facts from the OM; description, highlights, search text; photos; sold/leased; Track Record deal | Set Primary Agent and Co-Agent; upload the OM; check the map pin; set the market area, when no ID is known |
-| `upliftcre-case-study` | Draft with facts, listing link and story; permission switches and deal link | Review the draft |
+| `upliftcre-case-study` | Draft with facts, listing link and private notes; the story; permission switches, lead agent, team and asking price; photos; deal link | Review the draft |
 | `upliftcre-services` | Service pages | Review the draft |
 | `upliftcre-property-types` | Existing property type pages | Review the draft |
 | `upliftcre-agent-bio` | Agent profiles | Review the draft |

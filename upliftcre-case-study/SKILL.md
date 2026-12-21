@@ -294,7 +294,7 @@ Give the `permalink`. There is no delete from here.
   conflicts with a rule here, the rule wins.
 - **People and titles.** Use the title each person uses on their team page, or the one
   the agent gives you. Never call anyone a broker unless they tell you they hold a
-  broker license: the brokerage company is the broker. In Texas, use "agent" for a licensed sales agent unless they say they are a broker. "Broker opinion of value" is a service name and is
+  broker license: the brokerage company is the broker. In Texas, use "agent" for a licensed sales agent unless they hold an actual TREC broker license. "Broker opinion of value" is a service name and is
   fine. Never give anyone a title they did not give you. Never present someone without
   a license as an agent.
 - **Clear writing.** Short sentences, everyday words. Explain a trade term the first
