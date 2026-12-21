@@ -165,8 +165,8 @@ identify unknown zoning, legal, physical, timing and financial limits. Do not cl
 use is permitted, feasible or the best choice without verified support. Identify likely
 buyer types by business need and property fit, never by protected traits; explain the
 fit and unanswered questions for each. Do not invent demand, returns, values or costs.
-Ask the agent to review the analysis and profiles before saving. Use the brief's field
-rules and `copy` keys `ucre_listings_hbu_analysis` and `ucre_listings_buyer_personas`.
+Ask the agent to review the analysis and profiles before saving. Follow the brief's
+field rules when available; otherwise check the tool information. Use `copy` keys `ucre_listings_hbu_analysis` and `ucre_listings_buyer_personas`.
 
 ### 5b. Save the write-up onto the listing
 The write-up goes in a separate `copy` part. Read `references/fields.md` ("Saving the
