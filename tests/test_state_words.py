@@ -1,0 +1,233 @@
+"""Run: python tests/test_state_words.py   (no installs, a few seconds)"""
+import argparse
+import datetime
+import hashlib
+import json
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "upliftcre-bov" / "scripts"))
+import price_math as pm  # noqa: E402
+import state_words as sw  # noqa: E402
+
+RULES = json.loads(sw.RULES.read_text(encoding="utf-8"))
+# Fingerprints of the words read on the law pages on 2026-12-24. If one fails, somebody changed
+# legal text. Read the source again before you change a fingerprint.
+FINGERPRINTS = {
+    "TX": "94a54550806e21a1", "CO": "0a3c91b2577446c5", "IL": "1ea6fdbe2d705a95", "NC": "02d5ffc22b04a797", "PA": "9e8e5f3a9831f0eb",
+}
+
+
+def args(state="TX", deal="sale", use="listing", broker="Sample Realty LLC", agent="Sam Sample", **k):
+    return argparse.Namespace(state=state, deal=deal, use=use, broker=broker, agent=agent,
+                              **{"broker_checked": None, "title": None, "statement_file": None, **k})
+
+
+def get(*a, **k):
+    return sw.plan(args(*a, **k), datetime.date(2026, 12, 24))
+
+
+def pptx(path, slides, width=13.333, fit=""):
+    """slides: list of lists of (text, size or None)"""
+    ns = ('xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+          'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+          'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"')
+    n = range(1, len(slides) + 1)
+    with zipfile.ZipFile(path, "w") as z:
+        # File names run backwards, so the test proves that slide order comes from the presentation.
+        z.writestr("ppt/presentation.xml", f'<p:presentation {ns}><p:sldIdLst>' + "".join(
+            f'<p:sldId id="{255 + i}" r:id="rId{i}"/>' for i in n) +
+            f'</p:sldIdLst><p:sldSz cx="{int(width * 914400)}" cy="6858000"/></p:presentation>')
+        z.writestr("ppt/_rels/presentation.xml.rels",
+                   '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + "".join(
+                       f'<Relationship Id="rId{i}" Target="slides/slide{len(slides) + 1 - i}.xml"/>' for i in n)
+                   + "</Relationships>")
+        for i, paras in zip(n, slides):
+            body = "".join(f'<a:p><a:r><a:rPr{f" sz=%s" % chr(34) + str(int(s * 100)) + chr(34) if s else ""}/>'
+                           f"<a:t>{escape(t)}</a:t></a:r></a:p>" for t, s in paras)
+            z.writestr(f"ppt/slides/slide{len(slides) + 1 - i}.xml",
+                       f"<p:sld {ns}><p:cSld><p:spTree><p:sp><p:txBody><a:bodyPr>{fit}</a:bodyPr>{body}"
+                       "</p:txBody></p:sp></p:spTree></p:cSld></p:sld>")
+
+
+def docx(path, paras):
+    ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    body = ""
+    for t, s in paras:
+        body += ('<w:p><w:r><w:br w:type="page"/></w:r></w:p>' if t == "PAGE" else
+                 f'<w:p><w:r><w:rPr>{f"<w:sz w:val=%s%d%s/>" % (chr(34), int(s * 2), chr(34)) if s else ""}</w:rPr>'
+                 f"<w:t>{escape(t)}</w:t></w:r></w:p>")
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("word/document.xml", f"<w:document {ns}><w:body>{body}</w:body></w:document>")
+
+
+class Get(unittest.TestCase):
+    def test_legal_words_have_not_changed(self):
+        for code, fp in FINGERPRINTS.items():
+            got = hashlib.sha256(RULES["states"][code]["statement"].encode()).hexdigest()[:16]
+            self.assertEqual(got, fp, code)
+        self.assertEqual({c for c, r in RULES["states"].items() if r["statement"]}, set(FINGERPRINTS))
+
+    def test_titles(self):
+        for s, t in (("Texas", "Broker Opinion of Value"), ("nc", "Broker Price Opinion"),
+                     ("Pennsylvania", "Comparative Market Analysis")):
+            self.assertEqual(get(s)[1]["title"], t)
+
+    def test_texas_sale(self):
+        rc, o = get(" texas ")
+        self.assertEqual((rc, o["statement"]), (0, RULES["states"]["TX"]["statement"]))
+        self.assertEqual(o["byline"], "Submitted by Sample Realty LLC. Prepared by Sam Sample.")
+
+    def test_stops_give_no_legal_words(self):
+        for a, k in ((("Tennessee",), {}), (("",), {}), (("TX", "lease"), {}), (("TX", "sale", "other"), {}),
+                     (("TX",), {"broker": " "}), (("TX",), {"agent": ""}), (("TX",), {"title": "My title"})):
+            rc, o = get(*a, **k)
+            self.assertEqual(rc, 3, (a, k))
+            self.assertTrue(o["stop_reasons"])
+            self.assertNotIn("statement", o)
+            self.assertNotIn("title", o)
+
+    def test_broker_check_opens_an_unlisted_state(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "s.txt"
+            f.write_text("Words from the broker.", encoding="utf-8")
+            rc, o = get("Tennessee", broker_checked="Pat Broker", title="Price Opinion", statement_file=str(f))
+            self.assertEqual((rc, o["statement"], o["title"]), (0, "Words from the broker.", "Price Opinion"))
+            self.assertIn("Pat Broker", o["statement_comes_from"])
+            # The same file can never replace a fixed state statement, even with a broker check.
+            self.assertEqual(get("TX", broker_checked="Pat Broker", statement_file=str(f))[0], 3)
+        self.assertEqual(get("Tennessee", broker_checked="  ")[0], 3)
+
+    def test_colorado_needs_its_notice_for_a_lease_only(self):
+        self.assertEqual(get("CO", "lease")[1]["statement"], RULES["states"]["CO"]["statement"])
+        self.assertEqual(get("CO", "sale")[1]["statement"], RULES["_our_line"]["sale"])
+
+    def test_asks_first_when_the_words_say_broker(self):
+        for a, asks in ((("IL",), True), (("CO", "lease"), True), (("CO",), False), (("TX",), False)):
+            self.assertEqual(any(w.startswith("ASK FIRST") for w in get(*a)[1]["warnings"]), asks, a)
+
+    def test_unconfirmed_and_old_rules_warn(self):
+        for s in ("NY", "GA"):
+            self.assertTrue(any("NOT FULLY CONFIRMED" in w for w in get(s)[1]["warnings"]), s)
+        old = sw.plan(args("AZ"), datetime.date(2028, 1, 1))[1]["warnings"]
+        self.assertTrue(any("last read" in w for w in old))
+
+
+class Check(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory()
+        self.addCleanup(self.d.cleanup)
+
+    def run_pptx(self, state="TX", size=16, drop=None, extra="", width=13.333, fit="", second=False, edit=None):
+        w = get(state)[1]
+        st = edit(w["statement"]) if edit else w["statement"]
+        page = {"title": (w["title"].upper(), 40), "statement": (st, size), "byline": (w["byline"], 16)}
+        page.pop(drop, None)
+        rest = [(w["price_label"] + ": $1 to $2", 20), (extra or "Plan", 16)]
+        first = list(page.values())
+        if second:
+            first, rest = [x for x in first if x[0] != st], rest + [(st, size)]
+        f = Path(self.d.name) / "t.pptx"
+        pptx(f, [first, rest], width, fit)
+        return sw.check(w, f, "sale")
+
+    def test_good_files_pass_in_every_state(self):
+        for code in RULES["states"]:
+            self.assertEqual(self.run_pptx(code), [], code)
+
+    def test_bad_slides_fail(self):
+        for name, k in {
+            "no statement": {"drop": "statement"}, "no title": {"drop": "title"}, "no broker line": {"drop": "byline"},
+            "one word changed": {"edit": lambda s: s.replace("estimated", "expected")},
+            "shortened": {"edit": lambda s: s.split(". ")[0] + "."},
+            "too small": {"size": 11}, "12 on a wide slide": {"size": 12}, "size not set": {"size": None},
+            "shrunk to fit": {"fit": '<a:normAutofit fontScale="70000"/>'},
+            "on page 2": {"second": True}, "price not confirmed": {"extra": "$1 to $2 [Agent to confirm]"},
+            "tbd": {"extra": "Asking price: TBD"}, "line for a fact": {"extra": "Owner: ______"},
+            "limited word": {"extra": "Our opinion of value"}, "appraisal": {"extra": "This appraisal shows"},
+        }.items():
+            self.assertTrue(self.run_pptx(**k), name)
+
+    def test_signature_lines_may_be_blank(self):
+        self.assertEqual(self.run_pptx(extra="Signature: ______ License number: ______"), [])
+
+    def test_small_slide_needs_12_only(self):
+        self.assertEqual(self.run_pptx(size=12, width=10), [])
+
+    def test_north_carolina_word_limits(self):
+        self.assertTrue(self.run_pptx("NC", extra="What it is worth"))
+        self.assertTrue(self.run_pptx("NC", extra="Valuation approach"))
+
+    def test_docx(self):
+        w, f = get("TX")[1], Path(self.d.name) / "t.docx"
+        top, price = [(w["title"], 30), (w["byline"], 12)], (w["price_label"], 14)
+        docx(f, top + [(w["statement"], 12), price])
+        self.assertEqual(sw.check(w, f, "sale"), [])
+        for bad in ([(w["statement"], 11.5), price], [(w["statement"], None), price],
+                    [("PAGE", 0), (w["statement"], 12), price]):
+            docx(f, top + bad)
+            self.assertTrue(sw.check(w, f, "sale"))
+
+    def test_range_must_be_in_the_file(self):
+        w, f = get("TX")[1], Path(self.d.name) / "r.docx"
+        docx(f, [(w["title"], 30), (w["byline"], 12), (w["statement"], 12), (w["price_label"] + ": $1,000 to $2,000", 14)])
+        self.assertEqual(sw.check(w, f, "sale", [("Range", "$1,000 to $2,000")]), [])
+        self.assertTrue(sw.check(w, f, "sale", [("Range", "$1,000 to $3,000")]))
+        self.assertTrue(sw.check(w, f, "sale", [("Owner", " ")]))
+
+    def test_pdf_is_refused(self):
+        self.assertTrue(sw.check(get("TX")[1], "x.pdf", "sale"))
+
+
+class Math(unittest.TestCase):
+    day = datetime.date(2026, 12, 24)
+
+    def facts(self, **k):
+        comps = [{"name": n, "date": "2026-08-14", "price": p, "size": 1000} for n, p in
+                 (("A", 100000), ("B", 110000), ("C", 120000))]
+        return {"deal": "sale", "size": 1000, "unit": "SF", "comps": comps, "agent_low": 100000,
+                "agent_high": 109000, **k}
+
+    def test_by_hand(self):
+        o = pm.run(self.facts(income={"rent": 12000}, expenses={"taxes": 4000}, cap_rate_low=7, cap_rate_high=8), self.day)
+        self.assertEqual((o["comps"]["low"], o["comps"]["middle"], o["comps"]["high"]), (100, 110, 120))
+        self.assertEqual(o["income"]["income_after_expenses"], 8000)
+        self.assertIn("$100,000 to $114,286", o["income"]["points_to"])  # 8000/.08 and 8000/.07
+        self.assertEqual(o["agent_range"]["text"], "$100,000 to $109,000")
+        self.assertEqual(o["warnings"], [])
+
+    def test_lease(self):
+        comps = [{"name": str(r), "date": "2026-08-14", "rent": r, "lease_type": "NNN"} for r in (12, 13, 14.5)]
+        o = pm.run(self.facts(deal="lease", lease_type="nnn", comps=comps, agent_low=12, agent_high=13), self.day)
+        self.assertIn("$12,000 to $14,500", o["comps"]["points_to"])
+        self.assertEqual((o["warnings"], o["agent_range"]["text"]), ([], "$12 to $13"))
+        self.assertEqual(o["agent_range"]["rent_for_the_year"], "$12,000 to $13,000")
+        for kind, word in ((None, "no lease type"), ("gross", "not all the same")):
+            o = pm.run(self.facts(deal="lease", lease_type=kind, comps=comps, agent_low=12, agent_high=13), self.day)
+            self.assertIn(word, " ".join(o["warnings"]))
+
+    def test_warnings(self):
+        def w(**k):
+            return " ".join(pm.run(self.facts(**k), self.day)["warnings"])
+        self.assertIn("has not picked", w(agent_low=None, agent_high=None))
+        self.assertIn("outside the evidence", w(agent_high=130000))
+        self.assertIn("above the low end", w(agent_high=115000))
+        self.assertIn("agent's own range", w(agent_asking=112000))
+        self.assertIn("above all the evidence", w(agent_asking=125000))
+        self.assertIn("only 0 comps", w(comps=[]))
+        self.assertIn("12 months", w(comps=[{"date": "2024-01-01", "price": 1e5, "size": 1000}]))
+
+    def test_bad_facts_stop(self):
+        for k in ({"size": "1,000"}, {"size": None}, {"deal": "both"}, {"agent_low": 200000}, {"agent_high": None},
+                  {"comps": [{"price": "$5", "size": 1}]},
+                  {"income": {"rent": 9}, "expenses": {"tax": 1}, "cap_rate_low": 0.07, "cap_rate_high": 0.08}):
+            with self.assertRaises(pm.Bad, msg=str(k)):
+                pm.run(self.facts(**k), self.day)
+
+
+if __name__ == "__main__":
+    unittest.main()

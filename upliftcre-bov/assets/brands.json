@@ -1,0 +1,8 @@
+{
+  "house": {"name": "No brand", "dark": "12202B", "primary": "C2410C", "pale": "F5F3EF", "line": ""},
+  "kw": {"name": "KW Commercial", "dark": "1A1A1A", "primary": "CE011F", "pale": "F7F7F7", "line": "Each Keller Williams office is independently owned and operated."},
+  "exp": {"name": "eXp Commercial", "dark": "0C0F24", "primary": "A3B075", "label": "3B5054", "pale": "F3F4F4", "line": ""},
+  "cbc": {"name": "Coldwell Banker Commercial", "dark": "0F1732", "primary": "1D5EFF", "pale": "F3F5FA", "line": "Each Coldwell Banker Commercial® office is independently owned and operated."},
+  "svn": {"name": "SVN", "dark": "171715", "primary": "ED6B26", "label": "C2541A", "pale": "F5F5F5", "line": "Each SVN® office is independently owned and operated."},
+  "nai": {"name": "NAI Global", "dark": "1A1A1B", "primary": "D03238", "pale": "F4F4F4", "line": "Each NAI Global member firm is independently owned and operated."}
+}

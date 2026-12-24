@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
-SKILLS = ["upliftcre-blog-article", "upliftcre-market-report", "upliftcre-listing", "upliftcre-case-study", "cre-offering-memorandum"]
+SKILLS = ["upliftcre-blog-article", "upliftcre-market-report", "upliftcre-listing", "upliftcre-case-study", "cre-offering-memorandum", "upliftcre-bov"]
 FIXED_TIME = (2026, 10, 22, 0, 0, 0)  # stable timestamps, so a rebuild with no change gives the same zip
 
 
@@ -45,7 +45,7 @@ def check(skill):
         raise SystemExit(f"{skill}: description empty, over 1024 chars, or has angle brackets ({len(d)})")
     if len(list(folder.rglob("SKILL.md"))) != 1:
         raise SystemExit(f"{skill}: must contain exactly one SKILL.md")
-    for ref in re.findall(r"`(references/[^`]+)`", text):
+    for ref in re.findall(r"`(references/[^`]+)`", text) + re.findall(r"python (scripts/\S+\.py)", text):
         if not (folder / ref).is_file():
             raise SystemExit(f"{skill}: SKILL.md points to missing file {ref}")
     return len(text.splitlines()), len(d)
@@ -56,7 +56,7 @@ def build(skill):
     folder = ROOT / skill
     DIST.mkdir(exist_ok=True)
     target = DIST / f"{skill}.zip"
-    files = sorted(p for p in folder.rglob("*") if p.is_file())
+    files = sorted(p for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
         for p in files:
             arc = f"{skill}/{p.relative_to(folder).as_posix()}"
