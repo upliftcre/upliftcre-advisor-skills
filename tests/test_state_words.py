@@ -3,6 +3,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -22,9 +23,13 @@ FINGERPRINTS = {
 }
 
 
+# What some states want in the agent line. A state that does not want one of these ignores it.
+MORE = {"broker_phone": "212-555-0100", "license_type": "Licensed Real Estate Salesperson", "license_number": "01234567", "fee": "no"}
+
+
 def args(state="TX", deal="sale", use="listing", broker="Sample Realty LLC", agent="Sam Sample", **k):
     return argparse.Namespace(state=state, deal=deal, use=use, broker=broker, agent=agent,
-                              **{"broker_checked": None, "title": None, "statement_file": None, **k})
+                              **{"broker_checked": None, "title": None, "statement_file": None, "broker_chose": None, **MORE, **k})
 
 
 def get(*a, **k):
@@ -73,7 +78,7 @@ class Get(unittest.TestCase):
         self.assertEqual({c for c, r in RULES["states"].items() if r["statement"]}, set(FINGERPRINTS))
 
     def test_titles(self):
-        for s, t in (("Texas", "Broker Opinion of Value"), ("nc", "Broker Price Opinion"),
+        for s, t in (("Texas", "Broker Price Opinion"), ("nc", "Broker Price Opinion"), ("IL", "Broker Price Opinion"), ("AZ", "Broker Opinion of Value"),
                      ("Pennsylvania", "Comparative Market Analysis")):
             self.assertEqual(get(s)[1]["title"], t)
 
@@ -102,6 +107,75 @@ class Get(unittest.TestCase):
             self.assertEqual(get("TX", broker_checked="Pat Broker", statement_file=str(f))[0], 3)
         self.assertEqual(get("Tennessee", broker_checked="  ")[0], 3)
 
+    def test_a_name_alone_opens_no_state(self):
+        who = {"broker_checked": "Pat Broker"}
+        for k in ({}, {"title": "Price Opinion"}, {"broker_chose": "plain-line"}, {"title": " ", "broker_chose": "plain-line"},
+                  {"title": "Price Opinion", "broker_chose": "state-statement"}, {"title": "Appraisal", "broker_chose": "plain-line"}):
+            rc, o = get("Ohio", **who, **k)
+            self.assertEqual(rc, 3, k)
+            self.assertNotIn("statement", o)
+        rc, o = get("Ohio", **who, title="Price Opinion", broker_chose="plain-line")
+        self.assertEqual((rc, o["title"], o["statement"]), (0, "Price Opinion", RULES["_our_line"]["sale"]))
+
+    def test_checked_lease_carries_the_brokers_choice(self):
+        who, tx = {"broker_checked": "Pat Broker"}, RULES["states"]["TX"]["statement"]
+        for s in ("TX", "AZ", "FL"):
+            self.assertEqual(get(s, "lease", **who)[0], 3, s)
+            self.assertEqual(get(s, "lease", broker_chose="plain-line")[0], 3, s)  # nobody checked
+            self.assertEqual(get(s, "lease", **who, broker_chose="plain-line")[1]["statement"], RULES["_our_line"]["lease"], s)
+        self.assertEqual(get("TX", "lease", **who, broker_chose="state-statement")[1]["statement"], tx)
+        self.assertEqual(get("AZ", "lease", **who, broker_chose="state-statement")[0], 3)
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "s.txt"
+            f.write_text("Rent words from the broker.", encoding="utf-8")
+            self.assertEqual(get("TX", "lease", **who, statement_file=str(f))[1]["statement"], "Rent words from the broker.")
+            self.assertEqual(get("TX", "lease", **who, statement_file=str(f), broker_chose="plain-line")[0], 3)
+        # A fixed statement can never be left out of a sale.
+        self.assertEqual(get("TX", **who, broker_chose="plain-line")[0], 3)
+
+    def test_a_barred_title_stops_even_after_a_broker_check(self):
+        for s, bad in (("PA", ("Broker Price Opinion", "broker-price  opinion", "BOV")), ("NC", ("Broker Valuation", "Opinion of Value")),
+                       ("TX", ("Broker Opinion of Value", "Broker's Opinion-of-Value", "BOV", "Opinion of Market Value")),
+                       ("AZ", ("Appraisal", "Desk Appraisals"))):
+            for t in bad:
+                rc, o = get(s, broker_checked="Pat Broker", title=t)
+                self.assertEqual(rc, 3, (s, t))
+                self.assertNotIn("title", o)
+        self.assertEqual(get("PA", broker_checked="Pat Broker", title="Market Analysis")[1]["title"], "Market Analysis")
+
+    def test_agent_line_in_states_that_want_more(self):
+        self.assertEqual(get("CA")[1]["byline"], "Submitted by Sample Realty LLC. Prepared by Sam Sample, DRE #01234567.")
+        self.assertEqual(get("NY")[1]["byline"], "Submitted by Sample Realty LLC, 212-555-0100. Prepared by Sam Sample, Licensed Real Estate Salesperson.")
+        self.assertEqual(get("PA")[1]["byline"], "Submitted by Sample Realty LLC, 212-555-0100. Prepared by Sam Sample.")
+        for s, k in (("CA", {"license_number": None}), ("CA", {"license_number": "123"}), ("NY", {"broker_phone": None}),
+                     ("NY", {"license_type": "Broker"}), ("NY", {"license_type": "Licensed Sales Agent"}), ("PA", {"broker_phone": " "})):
+            o = get(s, **k)[1]
+            self.assertIn("[Agent to add:", o["byline"], (s, k))
+            self.assertTrue(o["byline_still_needs"], (s, k))
+        self.assertIn("Associate Real Estate Broker.", get("NY", license_type="associate real estate broker")[1]["byline"])
+
+    def test_california_lease_is_open(self):
+        self.assertEqual(get("CA", "lease")[0], 0)
+
+    def test_north_carolina_asks_about_a_fee(self):
+        o = get("NC", fee=None)[1]
+        self.assertTrue(o["ask_the_agent"])
+        o = get("NC", fee="yes")[1]
+        self.assertFalse(o["ask_the_agent"])
+        self.assertTrue(any(w.startswith("ASK FIRST") and "provisional" in w for w in o["warnings"]))
+        text = " ".join(o["must_include_if_a_fee_is_charged"])
+        for w in ("may represent the owner", "Inspection", "market conditions", "method", "unsold listing"):
+            self.assertIn(w, text)
+        self.assertEqual(get("NC", fee="no")[1]["must_include_if_a_fee_is_charged"], [])
+
+    def test_interest_lines_name_a_real_part(self):
+        for s in ("IL", "NC"):
+            o = get(s, fee="yes")[1]
+            self.assertIn(o["interest_line"]["part"], o["must_include"] + o["must_include_if_a_fee_is_charged"])
+
+    def test_texas_hand_over_names_the_form(self):
+        self.assertIn("Information About Brokerage Services", get("TX")[1]["at_hand_over"][0])
+
     def test_colorado_needs_its_notice_for_a_lease_only(self):
         self.assertEqual(get("CO", "lease")[1]["statement"], RULES["states"]["CO"]["statement"])
         self.assertEqual(get("CO", "sale")[1]["statement"], RULES["_our_line"]["sale"])
@@ -122,8 +196,8 @@ class Check(unittest.TestCase):
         self.d = tempfile.TemporaryDirectory()
         self.addCleanup(self.d.cleanup)
 
-    def run_pptx(self, state="TX", size=16, drop=None, extra="", width=13.333, fit="", second=False, edit=None):
-        w = get(state)[1]
+    def run_pptx(self, state="TX", size=16, drop=None, extra="", width=13.333, fit="", second=False, edit=None, name="t", **k):
+        w = get(state, **k)[1]
         st = edit(w["statement"]) if edit else w["statement"]
         page = {"title": (w["title"].upper(), 40), "statement": (st, size), "byline": (w["byline"], 16)}
         page.pop(drop, None)
@@ -131,7 +205,7 @@ class Check(unittest.TestCase):
         first = list(page.values())
         if second:
             first, rest = [x for x in first if x[0] != st], rest + [(st, size)]
-        f = Path(self.d.name) / "t.pptx"
+        f = Path(self.d.name) / f"{name}.pptx"
         pptx(f, [first, rest], width, fit)
         return sw.check(w, f, "sale")
 
@@ -158,6 +232,30 @@ class Check(unittest.TestCase):
     def test_small_slide_needs_12_only(self):
         self.assertEqual(self.run_pptx(size=12, width=10), [])
 
+    def test_old_texas_title_fails(self):
+        self.assertTrue(self.run_pptx(extra="Broker Opinion of Value"))
+        w, f = {**get("TX")[1], "title": "Broker Opinion of Value"}, Path(self.d.name) / "old.docx"
+        docx(f, [(w["title"], 30), (w["statement"], 12), (w["byline"], 12), (w["price_label"], 14)])
+        self.assertTrue(sw.check(w, f, "sale"))
+
+    def test_file_name_is_read(self):
+        for state, name, ok in (("PA", "BOV - 12 Oak St", False), ("PA", "broker_price_opinion_12_oak", False), ("NC", "Oak-St-valuation", False),
+                                ("TX", "bov", False), ("PA", "Comparative Market Analysis - 12 Oak St", True), ("TX", "Broker Price Opinion - 12 Oak St", True)):
+            self.assertEqual(self.run_pptx(state, name=name) == [], ok, (state, name))
+
+    def test_missing_state_facts_fail_the_check(self):
+        for s, k in (("CA", {"license_number": None}), ("NY", {"license_type": None}), ("PA", {"broker_phone": None}), ("NC", {"fee": None})):
+            self.assertTrue(self.run_pptx(s, **k), s)
+
+    def test_email(self):
+        f = Path(self.d.name) / "email.txt"
+        run = [sys.executable, str(sw.RULES.parent.parent / "scripts" / "state_words.py"), "email", "--deal", "sale", "--use", "listing",
+               "--broker", "Sample Realty LLC", "--agent", "Sam Sample", "--file", str(f)]
+        for state, words, rc in (("PA", "Here is your Broker Price Opinion.", 1), ("NC", "Here is the valuation.", 1), ("TX", "Here is my opinion of value.", 1),
+                                 ("PA", "Here is your Comparative Market Analysis.", 0), ("TX", "Here is your Broker Price Opinion. It is not an appraisal.", 0)):
+            f.write_text(words, encoding="utf-8")
+            self.assertEqual(subprocess.run(run + ["--state", state], capture_output=True).returncode, rc, words)
+
     def test_north_carolina_word_limits(self):
         self.assertTrue(self.run_pptx("NC", extra="What it is worth"))
         self.assertTrue(self.run_pptx("NC", extra="Valuation approach"))
@@ -171,6 +269,17 @@ class Check(unittest.TestCase):
                     [("PAGE", 0), (w["statement"], 12), price]):
             docx(f, top + bad)
             self.assertTrue(sw.check(w, f, "sale"))
+
+    def test_docx_with_no_page_breaks(self):
+        w, f = get("PA")[1], Path(self.d.name) / "long.docx"
+        top, end = [(w["title"], 30), (w["byline"], 12)], [(w["price_label"], 14)]
+        filler = [("This is a plain line about the building and the street. " * 6, 11)] * 14
+        docx(f, top + [(w["statement"], 12)] + filler + end)
+        self.assertEqual(sw.check(w, f, "sale"), [])
+        docx(f, top + filler + [(w["statement"], 12)] + end)
+        self.assertTrue(any("Page 1" in b for b in sw.check(w, f, "sale")))
+        docx(f, top + [(w["statement"], 12)] + filler + end + [(w["statement"], 12)])  # a second copy later is fine
+        self.assertEqual(sw.check(w, f, "sale"), [])
 
     def test_range_must_be_in_the_file(self):
         w, f = get("TX")[1], Path(self.d.name) / "r.docx"
