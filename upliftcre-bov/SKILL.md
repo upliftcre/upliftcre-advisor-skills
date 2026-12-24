@@ -97,6 +97,7 @@ Ask for everything that is missing in **one** message, in short groups:
 - **Comps:** three or more similar sales or leases, with date, price or rent, size and source. The agent
   can paste a table or give a file. You may offer closed deals from their website. For a lease, ask for the
   lease type, such as NNN or gross, and if the rent is for a month or a year.
+- **Why and limits:** why each comp is like this property, and what they did **not** check, such as the roof or the title.
 - **Best uses:** what else could it be? Land, a tear-down, a fix-up, a new use, or best as it is?
 - **"Time or money?"** Ask it in exactly those words. Does closing soon matter more to this owner, or the
   price? The comps set the range. This answer only helps the agent pick where to ask inside it. Never print
@@ -166,7 +167,8 @@ python scripts/make_deck.py bov.json bov.pptx
 
 The script puts in the title, the legal statement, the math, the brand look and all the parts below in the right
 order. It also does the check in part 6. **Never draw the slides yourself, and never change the legal words in them.** Change
-`bov.json` and run it again. If it prints `FAIL`, fix each line it lists. If it says that `pptx` is missing, install
+`bov.json` and run it again. If it prints `FAIL`, fix each line it lists. If the
+legal statement does not fit, never cut it: make a Word file. If it says that `pptx` is missing, install
 `python-pptx`. If that fails, make a Word file.
 
 **For a Word file:** use letter paper and your Word skill if you have one, or `python-docx`. Use the firm's name and
@@ -175,11 +177,12 @@ colors. Build the parts below yourself, and then do part 6.
 **A missing fact gets a mark, never a guess and never silence.** Write `[Agent to add: owner's name]`. Use this
 for any fact that these parts need. The check in part 6 finds each mark.
 
-Keep it short: a Word file has six to ten pages, and slides have seven to twelve. The parts are in this order:
+Keep it short: a Word file has six to ten pages, and slides have seven to twelve. The slide script puts what helps
+and what they will push on with the property, and always adds a last page with signature lines. The parts are in this order:
 
 1. **Cover.** The `title`. Under it, the full `statement` in one text block. Then the property address, the
-   owner's name, the date and the `byline`. Set the statement's size on the text itself: 12 point or larger, or 16 point
-   or larger on a wide slide.
+   owner's name, the date and the `byline`. In a Word file, set the
+   statement's size on the text itself: 12 point or larger. The slide script sets the right size for slides.
 2. **The answer.** The `price_label`, the agent's range, the asking price or rent, "Good as of" and the date, and
    three short reasons.
 3. **The property.** Facts only.

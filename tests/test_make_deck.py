@@ -77,6 +77,20 @@ class Deck(unittest.TestCase):
         self.assertEqual(self.make(use="other")[0], 3)
         self.assertFalse(self.out.exists())
 
+    def test_words_from_the_broker_stay_whole(self):
+        for n, fits in ((5, True), (15, True), (60, False)):
+            words = "This is the exact text that our managing broker gave to us. " * n
+            (self.dir / "words.txt").write_text(words.strip(), encoding="utf-8")
+            for photo in ({}, {"cover": str(LOGO)}):
+                with self.subTest(n=n, photo=bool(photo)):
+                    rc, say = self.make("Tennessee", broker_checked="Pat Boss", title="Broker Price Opinion",
+                                        statement_file="words.txt", photos=photo, brand="nai")
+                    self.assertEqual(rc, 0 if fits else 1, say)
+                    self.assertIn(words.strip(), self.words()[0])
+                    self.assertIn("Broker Price Opinion", self.words()[0])
+                    self.assertNotIn("shorter", say)
+                    self.assertEqual("Never cut" in say, not fits)
+
     def test_no_range_makes_no_file(self):
         with self.assertRaises(pm.Bad):
             self.make(agent_low=None, agent_high=None)

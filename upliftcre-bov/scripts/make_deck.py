@@ -33,7 +33,7 @@ PRIMARY, MUTED, LINE, LABEL = TC.ACCENT_1, TC.ACCENT_3, TC.ACCENT_4, TC.ACCENT_5
 W, H, M = 11.0, 8.5, 0.55
 CW, TOP, BOTTOM = W - 2 * M, 1.5, H - 0.95
 WORD = {1: "One", 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six", 7: "Seven", 8: "Eight", 9: "Nine"}
-too_long = []
+too_long, legal_long = [], []
 
 
 def contrast_on_white(hex_color):
@@ -61,7 +61,7 @@ def set_theme(prs, b):
 
 
 def lines_needed(t, w, size, bold=False):
-    per = max(1, w * 72 / (size * (.56 if bold else .51)))
+    per = max(1, w * 72 / (size * (.54 if bold else .51)))
     return sum(max(1, math.ceil(len(x) / per)) for x in str(t).split("\n"))
 
 
@@ -267,6 +267,7 @@ def need(d, key, what):
 def build(d, out, folder=Path(".")):
     """Return (exit code, lines to print)."""
     too_long.clear()
+    legal_long.clear()
     deal = d.get("deal")
     sf = d.get("statement_file")
     args = argparse.Namespace(state=str(d.get("state") or ""), deal=deal, use=d.get("use"), broker=str(d.get("broker") or ""),
@@ -304,21 +305,29 @@ def build(d, out, folder=Path(".")):
     deck = Deck(d, brand, ("  ·  ".join(x for x in (args.agent, phone, d.get("email")) if x), f"{address}  ·  {want['title']}"), folder)
     pics = {k: folder / v for k, v in (d.get("photos") or {}).items() if v}
 
-    # Cover
+    # Cover. The legal statement keeps its full size and length. The photo gives up room for it.
     s = deck.blank(dark=True)
-    if pics.get("cover"):
-        picture(s, pics["cover"], 0, 0, W, 4.1)
+    high = lines_needed(want["statement"], CW, 13.5) * 13.5 * 1.2 / 72 + .1
+    y = H - .4 - (.98 + max(high, .75) + 1.5)
+    top = 1.6 if deck.logos[1] else .5
+    if y < top:
+        legal_long.append(want["statement"])
+    if pics.get("cover") and y >= 2.6:
+        y = min(y, 4.55)
+        picture(s, pics["cover"], 0, 0, W, y - .3)
         shade(s, 0, 0, W, 1.9)
+    else:
+        y = max(min(y, 2.6), .5)
     if deck.logos[1]:
         logo(s, deck.logos[1], M, .5, 2.4, .85, plate=deck.plate)
-    y = 4.4 if pics.get("cover") else 2.6
     box(s, M, y, .9, .06, fill=PRIMARY)
-    text(s, M, y + .2, CW, .7, want["title"], 38, WHITE, bold=True, head=True, least=26)
-    text(s, M, y + .98, CW, 1.15, want["statement"], 13.5, WHITE, least=13.5)
-    text(s, M, y + 2.25, CW, .4, place, 20, WHITE, bold=True, least=14)
-    text(s, M, y + 2.65, CW, .3, d.get("summary") or "", 14, PALE)
-    text(s, M, y + 3.05, CW, .3, f"Prepared for {owner}  ·  {date}", 13, WHITE)
-    text(s, M, y + 3.35, CW, .3, want["byline"], 13, WHITE)
+    text(s, M, y + .2, CW, .7, want["title"], 38, WHITE, bold=True, head=True, least=20)
+    text(s, M, y + .98, CW, high, want["statement"], 13.5, WHITE, least=13.5)
+    y += .98 + max(high, .75) + .15
+    text(s, M, y, CW, .4, place, 20, WHITE, bold=True, least=14)
+    text(s, M, y + .4, CW, .3, d.get("summary") or "", 14, PALE)
+    text(s, M, y + .8, CW, .3, f"Prepared for {owner}  ·  {date}", 13, WHITE)
+    text(s, M, y + 1.1, CW, .3, want["byline"], 13, WHITE)
 
     # The answer
     s = deck.page("The answer", want["price_label"], dark=True)
@@ -332,10 +341,13 @@ def build(d, out, folder=Path(".")):
         tile(s, M + 2.6 * i, 2.75, 2.45 if i == 0 else 3.3, big, small, WHITE, PALE)
     text(s, M, 3.65, 6.2, .3, f"Good as of {date}", 12, PALE)
     section_text(s, M, 4.2, 6.1, 3.2, "Why this range", d.get("reasons") or [f"[Agent to add: three reasons for the {price}]"], WHITE, WHITE)
-    high = min(lines_needed(want["statement"], W - M - 7.4, 12) * .2 + .65, 3.35)
+    note = want["statement"]
+    if lines_needed(note, W - M - 7.4, 12) * .2 > 2.8:
+        note = "Read the full statement on page 1."
+    high = lines_needed(note, W - M - 7.4, 12) * .2 + .65
     box(s, 7.0, 1.5, W - M - 7.0, high, line=MUTED)
     text(s, 7.2, 1.62, W - M - 7.4, .3, "What this is", 13, WHITE, bold=True)
-    text(s, 7.2, 1.95, W - M - 7.4, high - .55, want["statement"], 12, WHITE)
+    text(s, 7.2, 1.95, W - M - 7.4, high - .55, note, 12, WHITE)
     moves = [f"Each ${1 if unit.isupper() else '1,000'} per {unit} moves the price by {pm.money(size * (1 if unit.isupper() else 1000))}."
              if sale else f"Each $1 per {unit} moves the rent by {pm.money(size)} a year."]
     if m.get("income", {}).get("points_to"):
@@ -488,8 +500,9 @@ def build(d, out, folder=Path(".")):
     rests = d.get("rests_on") or ["[Agent to add: what this rests on, and what you did not check]"]
     section_text(s, M, TOP, half, 3.0, "This rests on", rests, size=13)
     section_text(s, M + half + .4, TOP, half, 3.0, "This range would change if",
-                 d.get("changes") or [f"New {'sales' if sale else 'leases'} close at a different {price}", "A fact in this file is wrong or changes"], size=13)
-    text(s, M, 4.6, CW, 1.0, want["statement"], 12, DARK)
+                 d.get("changes") or [f"New {'sales' if sale else 'leases'} close at a different {price}", "A fact in this file changes"], size=13)
+    fits = lines_needed(want["statement"], CW, 12) * .2 <= 1.0
+    text(s, M, 4.6, CW, 1.0, want["statement"] if fits else "Read the full statement on page 1.", 12, DARK)
     if brand["line"]:
         text(s, M, 5.65, CW, .3, brand["line"], 11, MUTED, least=10)
     for i, who in enumerate(("Agent", "Managing broker")):
@@ -502,6 +515,8 @@ def build(d, out, folder=Path(".")):
     bad = sw.check(want, out, deal, [("The agent's range", rng["text"]), ("The address", address), ("The owner's name", owner),
                                      ("The marketing plan part", "marketing plan"), ("The date line", "Good as of")])
     bad += [f"This is too long for its place. Make it shorter: \"{t}\"" for t in too_long]
+    if legal_long:
+        bad.append("The legal statement does not fit on page 1 of the slides. Never cut or change it. Make the Word file instead.")
     say = [f"Made {out} with {len(deck.prs.slides)} slides."]
     say += ["FAIL. It is not ready for the owner."] + ["- " + b for b in bad] if bad else ["PASS"]
     if m["warnings"] + want["warnings"]:
