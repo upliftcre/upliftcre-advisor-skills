@@ -142,6 +142,11 @@ class Deck(unittest.TestCase):
                 self.assertTrue(sizes["Sample Realty LLC, 212-555-0100"], i)
             for k in ("512-555-0142", "Dana Reyes"):
                 self.assertLessEqual(max(sizes[k], default=0), 13, (i, k))
+            if "Why work with us" in self.words()[i - 1]:
+                self.assertEqual(max(sizes["Sample Realty LLC, 212-555-0100"]), max(sizes["Dana Reyes"]))
+        cover = [r.font.size.pt for sh in Presentation(str(self.out)).slides[0].shapes if sh.has_text_frame
+                 for p in sh.text_frame.paragraphs for r in p.runs if "212-555-0100" in r.text]
+        self.assertEqual(cover, [13])
 
     def test_texas_says_to_send_the_form(self):
         self.assertIn("Information About Brokerage Services", self.make()[1])
