@@ -40,6 +40,19 @@ state and brokerage details are `{{TOKENS}}` the skill fills in.
 To use one: download the template for your brand, keep a clean copy (never edit it
 directly), and install `cre-offering-memorandum.zip` from `dist/`.
 
+## Broker opinion of value (BOV)
+
+`upliftcre-bov` makes a price opinion for an owner as a Word or PowerPoint file. It reads the
+website for facts and proof. It saves nothing on the site.
+
+- **The agent picks the price.** A script does the math from the comps and income the agent gives.
+- **The title and legal statement follow the state** where the property is. A script supplies them
+  and checks the finished file. It covers TX, CA, AZ, CO, WA, IL, FL, NY, GA, NC and PA. For any
+  other state it stops until the agent's broker gives the rule.
+- **It is not an appraisal and not legal advice.** The managing broker should read each one first.
+
+It needs code execution. It can also work from the agent's own facts, without the website connected.
+
 ## How the skills behave
 
 - **Drafts first.** Everything is saved as a draft. Publishing needs a clear yes in the

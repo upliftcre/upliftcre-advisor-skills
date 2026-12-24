@@ -1,0 +1,249 @@
+{
+ "_about": "State words for a price opinion made for a listing pitch. Facts with sources, not legal advice. state_words.py reads this file. The AI never writes, changes or shortens a statement. A state with no row stops the job.",
+ "_default_title": "Broker Opinion of Value",
+ "_our_line": {
+  "sale": "This is an estimate of sale price, for a possible sale. It is not an appraisal.",
+  "lease": "This is an estimate of rent, for a possible lease. It is not an appraisal."
+ },
+ "_min_font_pt": 12,
+ "states": {
+  "TX": {
+   "name": "Texas",
+   "statement": "This represents an estimated sale price for this property. It is not the same as the opinion of value in an appraisal developed by a licensed appraiser under the Uniform Standards of Professional Appraisal Practice.",
+   "statement_for": [
+    "sale",
+    "lease"
+   ],
+   "wording": "Word for word, 12-point type or larger, inside the document.",
+   "lease": "ask_broker",
+   "lease_why": "The fixed Texas words speak of a sale price. The rule does not say what to print for a rent opinion.",
+   "submit_in_broker_name": true,
+   "warnings": [
+    "Texas bars an \"opinion of value\" by a person who is not a licensed appraiser. The title \"Broker Opinion of Value\" is the UpliftCRE house title. Ask your broker if they want \"Broker Price Opinion\" on the cover."
+   ],
+   "avoid": [
+    "opinion of value"
+   ],
+   "confirmed": true,
+   "source": "22 Tex. Admin. Code 535.17",
+   "urls": [
+    "https://www.trec.texas.gov/agency-information/rules-and-laws/trec-rules"
+   ],
+   "read_on": "2026-12-24"
+  },
+  "CA": {
+   "name": "California",
+   "statement": null,
+   "statement_for": [],
+   "lease": "ask_broker",
+   "lease_why": "The law I read speaks of an opinion of value for real property. It does not name a rent opinion.",
+   "warnings": [
+    "Never call it an appraisal.",
+    "A license holder must not knowingly misstate what a property is worth."
+   ],
+   "confirmed": true,
+   "source": "Cal. Bus. & Prof. Code 11302(b) and 10177.3(a)",
+   "urls": [
+    "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=BPC&sectionNum=11302.",
+    "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=BPC&sectionNum=10177.3."
+   ],
+   "read_on": "2026-12-24"
+  },
+  "AZ": {
+   "name": "Arizona",
+   "statement": null,
+   "statement_for": [],
+   "lease": "ask_broker",
+   "lease_why": "The law allows an opinion of the price of real estate. It does not name a rent opinion.",
+   "warnings": [
+    "Never call it an appraisal."
+   ],
+   "confirmed": true,
+   "source": "A.R.S. 32-3602(1)",
+   "urls": [
+    "https://www.azleg.gov/ars/32/03602.htm"
+   ],
+   "read_on": "2026-12-24"
+  },
+  "CO": {
+   "name": "Colorado",
+   "statement": "This evaluation was prepared by a licensed real estate broker and is not an appraisal. This evaluation cannot be used for the purposes of obtaining financing.",
+   "statement_for": [
+    "lease"
+   ],
+   "wording": "As written in the rule. Needed when the opinion is not for an expected sale or purchase.",
+   "lease": "ok",
+   "warnings": [
+    "It must not be used to get financing."
+   ],
+   "confirmed": true,
+   "source": "4 CCR 725-1, Rule 6.12, as printed in the Colorado Real Estate Manual 2026, Chapter 2",
+   "urls": [
+    "https://dre.colorado.gov/sites/dre/files/documents/2026_CREM_Ch%2002.pdf"
+   ],
+   "read_on": "2026-12-24"
+  },
+  "WA": {
+   "name": "Washington",
+   "statement": null,
+   "statement_for": [],
+   "lease": "ok",
+   "warnings": [
+    "This is only for a possible seller, buyer, landlord or tenant. If anyone else will use it, Washington needs a fixed statement. Stop and ask your broker."
+   ],
+   "confirmed": true,
+   "source": "RCW 18.140.020(6)",
+   "urls": [
+    "https://apps.leg.wa.gov/rcw/default.aspx?cite=18.140.020"
+   ],
+   "read_on": "2026-12-24"
+  },
+  "IL": {
+   "name": "Illinois",
+   "statement": "This is a broker price opinion/comparative market analysis, not an appraisal of the market value of the real estate, and was prepared by a licensed real estate broker or managing broker who was not acting as a State certified real estate appraiser.",
+   "statement_for": [
+    "sale",
+    "lease"
+   ],
+   "wording": "In substantially this form.",
+   "lease": "ok",
+   "must_include": [
+    "Purpose of this opinion",
+    "Short description of the property interest",
+    "Short description of the method",
+    "Assumptions and limits",
+    "Any interest the broker has, or may have, in the property",
+    "Name, license number and signature of the broker who made it"
+   ],
+   "warnings": [
+    "A lender must not use it as the main basis for value in a mortgage."
+   ],
+   "confirmed": true,
+   "source": "225 ILCS 454/10-45",
+   "urls": [
+    "https://www.ilga.gov/ftp/ILCS/Ch%200225/Act%200454/022504540K10-45.html"
+   ],
+   "read_on": "2026-12-24"
+  },
+  "FL": {
+   "name": "Florida",
+   "statement": null,
+   "statement_for": [],
+   "lease": "ask_broker",
+   "lease_why": "The law I read names a market analysis, a price opinion and an opinion of value. It does not name a rent opinion.",
+   "warnings": [
+    "Never call it an appraisal.",
+    "The Florida Real Estate Commission rules (61J2) were not read."
+   ],
+   "confirmed": true,
+   "source": "Fla. Stat. 475.612(3)",
+   "urls": [
+    "http://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0400-0499/0475/Sections/0475.612.html"
+   ],
+   "read_on": "2026-12-24"
+  },
+  "NY": {
+   "name": "New York",
+   "statement": null,
+   "statement_for": [],
+   "lease": "ok",
+   "warnings": [
+    "Never call it \"certified\" or \"licensed\"."
+   ],
+   "confirmed": false,
+   "not_confirmed_why": "I found no New York rule about broker price opinions. That does not prove there is none.",
+   "source": "N.Y. Exec. Law 160-b; N.Y. Real Prop. Law 440 (only section 440 of Article 12-A was read)",
+   "urls": [
+    "https://www.nysenate.gov/legislation/laws/EXC/160-B",
+    "https://www.nysenate.gov/legislation/laws/RPP/440"
+   ],
+   "read_on": "2026-12-24"
+  },
+  "GA": {
+   "name": "Georgia",
+   "statement": null,
+   "statement_for": [],
+   "lease": "ok",
+   "warnings": [
+    "Never call it an appraisal."
+   ],
+   "confirmed": false,
+   "not_confirmed_why": "The words of the law came from an unofficial copy. The official code was not read.",
+   "source": "O.C.G.A. 43-39A-24(b)(2), unofficial copy; Ga. Att'y Gen. Op. 99-15",
+   "urls": [
+    "https://law.georgia.gov/opinions/99-15",
+    "https://law.onecle.com/georgia/title-43/43-39a-24.html"
+   ],
+   "read_on": "2026-12-24"
+  },
+  "NC": {
+   "name": "North Carolina",
+   "title": "Broker Price Opinion",
+   "statement": "This opinion is not an appraisal of the market value of the property, and may not be used in lieu of an appraisal. If an appraisal is desired, the services of a licensed or certified appraiser shall be obtained. This opinion may not be used by any party as the primary basis to determine the value of a parcel of or interest in real property for a mortgage loan origination, including first and second mortgages, refinances, or equity lines of credit.",
+   "statement_for": [
+    "sale",
+    "lease"
+   ],
+   "wording": "Word for word.",
+   "lease": "ok",
+   "must_include_if_fee": [
+    "Purpose of this opinion",
+    "Short description of the property and the interest",
+    "Basis for the price, with market data or a cap rate calculation",
+    "Assumptions and limits",
+    "Any interest the broker has, or may have, in the property",
+    "Effective date",
+    "Broker's name, signature and license number",
+    "Name of the brokerage firm",
+    "Signature date",
+    "A copy of the request for this opinion",
+    "At least 3 sold or leased comps, with adjustments",
+    "The reason for any comp older than 6 months"
+   ],
+   "warnings": [
+    "A new (provisional) broker must not make one for a fee.",
+    "The full list below applies when you charge a fee. Ask your broker if they want it on a free one too."
+   ],
+   "avoid": [
+    "valuations?",
+    "values?",
+    "valued",
+    "worth"
+   ],
+   "confirmed": true,
+   "source": "N.C. Gen. Stat. 93A-83; 21 NCAC 58A .2201 and .2202",
+   "urls": [
+    "https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_93A/GS_93A-83.html"
+   ],
+   "read_on": "2026-12-24"
+  },
+  "PA": {
+   "name": "Pennsylvania",
+   "title": "Comparative Market Analysis",
+   "statement": "This analysis has not been performed in accordance with the Uniform Standards of Professional Appraisal Practice which require valuers to act as unbiased, disinterested third parties with impartiality, objectivity and independence and without accommodation of personal interest. It is not to be construed as an appraisal and may not be used as such for any purpose.",
+   "statement_for": [
+    "sale",
+    "lease"
+   ],
+   "wording": "Word for word, easy to see, on the first page.",
+   "lease": "ok",
+   "warnings": [
+    "Do not call it a Broker Price Opinion. Pennsylvania allows that name for only 4 uses, and a listing pitch is not one.",
+    "Any fee must be paid to the broker.",
+    "Changes to the law after 2018 were not checked."
+   ],
+   "avoid": [
+    "broker price opinion",
+    "broker opinion of value",
+    "bpo",
+    "bov"
+   ],
+   "confirmed": true,
+   "source": "Act 75 of 2018, sections 201 and 608.3; 49 Pa. Code 35.502",
+   "urls": [
+    "https://www.palegis.us/statutes/unconsolidated/law-information/view-statute?36&iFrame=true&txtType=HTM&SessYr=2018&SessInd=0&ActNum=0075."
+   ],
+   "read_on": "2026-12-24"
+  }
+ }
+}
