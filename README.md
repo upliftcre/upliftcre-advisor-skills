@@ -43,7 +43,7 @@ directly), and install `cre-offering-memorandum.zip` from `dist/`.
 
 ## Broker opinion of value (BOV)
 
-`upliftcre-bov` makes a price opinion for an owner as a Word or PowerPoint file. It reads the
+`upliftcre-bov` makes a price opinion for an owner as slides in the brand look, or as a Word file. It reads the
 website for facts and proof. It saves nothing on the site.
 
 - **The agent picks the price.** A script does the math from the comps and income the agent gives.

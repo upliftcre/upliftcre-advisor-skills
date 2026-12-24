@@ -1,6 +1,6 @@
 ---
 name: upliftcre-bov
-description: Makes a broker opinion of value (BOV) for a commercial real estate agent to give an owner, as a Word or PowerPoint file. It has the price or rent range the agent picked, the comps behind it, the best uses, the marketing plan and the agent's proof from their UpliftCRE website. A script supplies the title and legal statement for the state where the property is, and stops when there is no checked rule. Use this whenever the agent asks for a BOV, a broker price opinion, a pricing proposal, or what to tell an owner a property should list or lease for. Not for an appraisal, a bank, court, tax, estate or divorce use, a residential home, or getting ready for a listing meeting with no price.
+description: Makes a broker opinion of value (BOV) for a commercial real estate agent to give an owner, as slides in their brand look, or as a Word file. It has the price or rent range the agent picked, the comps behind it, the best uses, the marketing plan and the agent's proof from their UpliftCRE website. A script supplies the title and legal statement for the state where the property is, and stops when there is no checked rule. Use this whenever the agent asks for a BOV, a broker price opinion, a pricing proposal, or what to tell an owner a property should list or lease for. Not for an appraisal, a bank, court, tax, estate or divorce use, a residential home, or getting ready for a listing meeting with no price.
 ---
 
 # Broker opinion of value (BOV)
@@ -16,9 +16,9 @@ error codes. Use short sentences.
 **This job changes nothing on the website and sends nothing.** You make a file. The agent checks it and
 sends it.
 
-**You need code execution.** Two scripts in this skill's `scripts` folder supply the legal words and the
-math. Run them by their full path inside this skill's folder. Do not save anything in that folder. Put
-`facts.json`, `words.txt` and the finished file in your own working folder. If you cannot run them, say: "Please turn on code execution in Claude's settings, then ask me
+**You need code execution.** Three scripts in this skill's `scripts` folder supply the legal words, do the math and
+draw the slides. Run them by their full path inside this skill's folder. Do not save anything in that folder. Put
+the facts file, `words.txt`, photos and the finished file in your own working folder. If you cannot run them, say: "Please turn on code execution in Claude's settings, then ask me
 again." Never write the legal words or do the math yourself instead.
 
 ## 1. State first
@@ -102,6 +102,8 @@ Ask for everything that is missing in **one** message, in short groups:
   price? The comps set the range. This answer only helps the agent pick where to ask inside it. Never print
   the answer in the file.
 - **The marketing plan:** what they will do, and when.
+- **Photos and logo:** one good photo of the front, one more of the property, and a map they may share. If the firm is
+  not KW Commercial, eXp Commercial, Coldwell Banker Commercial, SVN or NAI Global, ask for its logo and main color. They can skip this.
 - **State parts:** anything in `must_include` that you do not have. If they charge a fee, also
   `must_include_if_a_fee_is_charged`.
 
@@ -155,13 +157,25 @@ the evidence again and ask for two numbers.
 
 ## 5. Make the file
 
-Make a Word file (`.docx`) on letter paper, unless the agent asks for slides. Use your Word or PowerPoint
-skill if you have one, or `python-docx`. Use the firm's name and colors if you have them.
+Make slides (`.pptx`), unless the agent asks for a Word file. Read `references/deck-facts.md`, put the facts in
+`bov.json`, and run:
+
+```
+python scripts/make_deck.py bov.json bov.pptx
+```
+
+The script puts in the title, the legal statement, the math, the brand look and all the parts below in the right
+order. It also does the check in part 6. **Never draw the slides yourself, and never change the legal words in them.** Change
+`bov.json` and run it again. If it prints `FAIL`, fix each line it lists. If it says that `pptx` is missing, install
+`python-pptx`. If that fails, make a Word file.
+
+**For a Word file:** use letter paper and your Word skill if you have one, or `python-docx`. Use the firm's name and
+colors. Build the parts below yourself, and then do part 6.
 
 **A missing fact gets a mark, never a guess and never silence.** Write `[Agent to add: owner's name]`. Use this
 for any fact that these parts need. The check in part 6 finds each mark.
 
-Keep it short: six to ten pages. Put the parts in this order:
+Keep it short: a Word file has six to ten pages, and slides have seven to twelve. The parts are in this order:
 
 1. **Cover.** The `title`. Under it, the full `statement` in one text block. Then the property address, the
    owner's name, the date and the `byline`. Set the statement's size on the text itself: 12 point or larger, or 16 point
@@ -193,7 +207,8 @@ Next to a number say **price** or **rent**. Do not use any word in `do_not_use_t
 
 ## 6. Check the file
 
-Run this on the finished file, with the same choices as in part 1. If you used `--broker-checked`, `--title` or
+The slide script did this check already. Do it again if the agent or you changed the slides by hand. For a Word file, always
+run this on the finished file, with the same choices as in part 1. If you used `--broker-checked`, `--title` or
 `--statement-file` there, add them here too. Give the range as it is printed, in single quotes, because of
 the dollar signs:
 
@@ -206,8 +221,8 @@ while a mark is still open. Do not hide a mark with "TBD" or an empty line. You 
 Put `DRAFT` in the file name, and write "Draft, not ready for the owner" above the link.
 
 `PASS` does not read the whole file. Read it once yourself: every fact came from the agent or a public page. If
-the script lists state parts, look for each one. Make a PDF only after `PASS`. If you can turn page 1 into a
-picture, look at it. If not, ask the agent to look and see that the whole statement is there.
+the script lists state parts, look for each one. Make a PDF only after `PASS`. If you can turn the pages into
+pictures, look at each one. If not, ask the agent to look and see that the whole statement is on page 1 and that no words are cut off.
 
 ## 7. Hand it over
 
