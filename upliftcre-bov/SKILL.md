@@ -17,7 +17,8 @@ error codes. Use short sentences.
 sends it.
 
 **You need code execution.** Two scripts in this skill's `scripts` folder supply the legal words and the
-math. If you cannot run them, say: "Please turn on code execution in Claude's settings, then ask me
+math. Run them by their full path inside this skill's folder. Do not save anything in that folder. Put
+`facts.json`, `words.txt` and the finished file in your own working folder. If you cannot run them, say: "Please turn on code execution in Claude's settings, then ask me
 again." Never write the legal words or do the math yourself instead.
 
 ## 1. State first
@@ -171,11 +172,11 @@ Keep it short: six to ten pages. Put the parts in this order:
 4. **Best uses.** One to three uses. For each one: who would buy or lease it, and what must be true first,
    such as zoning. Say "check with the city" when nobody has checked. Name kinds of buyers, never people
    or companies, and never say that a buyer is interested.
-5. **The comps.** A table: place, date, price or rent, size, price for each unit, and why it counts. Do
+5. **The comps.** A table: place, date, price or rent, size, price for each unit (sales only), and why it counts. Do
    not print where a comp came from. Tell the agent instead. Under the table write "Comps provided by"
    and the brokerage name. Leave out the cap rate of the agent's own closed deals, because it shows the
    other side's income.
-6. **How we got to the price.** The figures from the math script. What helps the price, and what a buyer
+6. **How we got to the price** (or the rent)**.** The figures from the math script. What helps the price, and what a buyer
    or tenant will push on.
 7. **The marketing plan.** Use this heading. Say what the agent will do, and when. If they gave no timing,
    mark it. **Never make a BOV without this part.** You may write a first draft from the services on their

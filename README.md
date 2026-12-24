@@ -5,7 +5,8 @@ Claude skills and offering memorandum templates for commercial real estate advis
 Four skills work with an UpliftCRE website. Each one teaches Claude how to do one
 website job through the site's connector, in the site's own voice, with drafts first
 and nothing published without the advisor's yes. A fifth skill builds a branded OM
-from five brand templates (see below).
+from five brand templates (see below). A sixth makes a
+broker opinion of value (BOV) and saves nothing on the site.
 
 Checked against the UpliftCRE platform on 2026-10-22.
 
@@ -98,6 +99,7 @@ and changes nothing.
 | Listing | Yes, any listing | Own listings, incl. text, publish and photos | Own drafts, incl. text, no photos |
 | Track Record deal (inside Listing) | Yes | Own | No |
 | Case study | Yes | Own, incl. text, publish and photos | Own drafts, incl. text, no photos |
+| BOV (reads the site only) | Yes | Yes, with what their login can read | Yes, with what their login can read |
 
 ## Rebuild the zips
 
