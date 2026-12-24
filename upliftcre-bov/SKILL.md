@@ -16,6 +16,9 @@ error codes. Use short sentences.
 **This job changes nothing on the website and sends nothing.** You make a file. The agent checks it and
 sends it.
 
+**No licensed person has checked the state words in this skill.** They come from the rules, with a link to each one.
+The agent's managing broker decides if they fit the case. Say this if the agent asks.
+
 **You need code execution.** Three scripts in this skill's `scripts` folder supply the legal words, do the math and
 draw the slides. Run them by their full path inside this skill's folder. Do not save anything in that folder. Put
 the facts file, `words.txt`, photos and the finished file in your own working folder. If you cannot run them, say: "Please turn on code execution in Claude's settings, then ask me
@@ -23,7 +26,7 @@ again." Never write the legal words or do the math yourself instead.
 
 ## 1. State first
 
-The rules follow the state where the **property** is, not where the agent works. You need five things:
+The rules follow the state where the **property** is, not where the agent works. You need these things:
 
 1. The property's state.
 2. Sale or lease.
@@ -32,6 +35,9 @@ The rules follow the state where the **property** is, not where the agent works.
    past a stop.
 4. The licensed brokerage name.
 5. The agent's name.
+6. Only for these states: in **California**, the agent's 8-digit DRE license number. In **New York**, the brokerage's phone
+   and the agent's license type. In **Pennsylvania**, the brokerage's phone. In **North Carolina**, whether the agent
+   charges a fee for this opinion.
 
 If the property is in a state where the website does not say they work, ask if they are licensed there.
 
@@ -42,6 +48,11 @@ in part 3, in one message. Then run:
 python scripts/state_words.py get --state "Texas" --deal sale --use listing --broker "Brokerage name" --agent "Agent name"
 ```
 
+For item 6, add `--license-number`, `--broker-phone`, `--license-type "Licensed Real Estate Salesperson"` or
+`--fee yes` (or `--fee no`). New York does not allow "broker" alone as a license type.
+
+If `byline_still_needs` or `ask_the_agent` is not empty, ask the agent for it and run it again.
+
 **`"go": true`:** keep the `title`, `statement`, `byline` and `price_label`. Use them exactly as printed.
 Tell the agent each line in `warnings`, in your own words. If a line starts with `ASK FIRST`, get a clear yes
 before you make the file. "I am licensed there" does not say which license, so ask.
@@ -51,9 +62,14 @@ You may collect facts and comps while they check. Do not make the file, and do n
 When the agent has the answer, run it again and add:
 
 - `--broker-checked "Name of the person who checked"`
-- `--title "Title they gave"`, if they gave one.
-- `--statement-file words.txt`, if they gave a statement. Put in the exact words the agent pasted. If
-  they gave no words, leave this out. The script then prints our plain line. Keep that line.
+- `--title "Title they gave"`. A state that is not in the list always needs this.
+- What the broker said about the statement. Use one of these:
+  - `--statement-file words.txt`: the broker gave the words. Put in the exact words the agent pasted.
+  - `--broker-chose state-statement`: the broker wants the state's fixed statement. Texas has one, for example.
+  - `--broker-chose plain-line`: the broker said that no legal statement is needed. The script then prints our plain line.
+
+A name alone does not open a state or a lease. Never pick one of these for the broker. If the agent does not know, they
+must ask. Some titles are not allowed in a state, even when a broker says yes. The script stops on them.
 
 This does not open an `other` use. For those, stop for good and send them to their managing broker.
 
@@ -106,7 +122,8 @@ Ask for everything that is missing in **one** message, in short groups:
 - **Photos and logo:** one good photo of the front, one more of the property, and a map they may share. If the firm is
   not KW Commercial, eXp Commercial, Coldwell Banker Commercial, SVN or NAI Global, ask for its logo and main color. They can skip this.
 - **State parts:** anything in `must_include` that you do not have. If they charge a fee, also
-  `must_include_if_a_fee_is_charged`.
+  `must_include_if_a_fee_is_charged`. If there is an `interest_line`, ask its question. If the answer is no, print
+  `print_if_no` word for word. If it is yes, ask what they own and print that. Never print "no interest" as a guess.
 
 Rules for numbers:
 
@@ -162,8 +179,11 @@ Make slides (`.pptx`), unless the agent asks for a Word file. Read `references/d
 `bov.json`, and run:
 
 ```
-python scripts/make_deck.py bov.json bov.pptx
+python scripts/make_deck.py bov.json "Broker Price Opinion - 1200 Main St.pptx"
 ```
+
+Name the file with `put_in_the_file_name` and the address. The words that the state does not allow must stay out of the file name
+too, and "BOV" is one of them in some states.
 
 The script puts in the title, the legal statement, the math, the brand look and all the parts below in the right
 order. It also does the check in part 6. **Never draw the slides yourself, and never change the legal words in them.** Change
@@ -182,7 +202,7 @@ and what they will push on with the property, and always adds a last page with s
 
 1. **Cover.** The `title`. Under it, the full `statement` in one text block. Then the property address, the
    owner's name, the date and the `byline`. In a Word file, set the
-   statement's size on the text itself: 12 point or larger. The slide script sets the right size for slides.
+   statement's size on the text itself: 12 point or larger. Keep it right under the title, so it stays on page 1. The slide script sets the right size for slides.
 2. **The answer.** The `price_label`, the agent's range, the asking price or rent, "Good as of" and the date, and
    three short reasons.
 3. **The property.** Facts only.
@@ -212,11 +232,11 @@ Next to a number say **price** or **rent**. Do not use any word in `do_not_use_t
 
 The slide script did this check already. Do it again if the agent or you changed the slides by hand. For a Word file, always
 run this on the finished file, with the same choices as in part 1. If you used `--broker-checked`, `--title` or
-`--statement-file` there, add them here too. Give the range as it is printed, in single quotes, because of
+`--statement-file` there, add them here too. Do the same with `--broker-chose`, `--fee`, `--broker-phone`, `--license-type` and `--license-number`. Give the range as it is printed, in single quotes, because of
 the dollar signs:
 
 ```
-python scripts/state_words.py check --state "Texas" --deal sale --use listing --broker "Brokerage name" --agent "Agent name" --range '$2,100,000 to $2,300,000' --address "1200 Main St" --owner "Pat Lowe" --file bov.docx
+python scripts/state_words.py check --state "Texas" --deal sale --use listing --broker "Brokerage name" --agent "Agent name" --range '$2,100,000 to $2,300,000' --address "1200 Main St" --owner "Pat Lowe" --file "Broker Price Opinion - 1200 Main St.docx"
 ```
 
 It must print `PASS`. If it prints `FAIL`, fix the page, never the legal words, and run it again. It fails
@@ -236,7 +256,11 @@ Give the file, then in short lines:
    each comp came from. If a person at the brokerage checked the state rule, name them.
 3. "Ask your managing broker to read this first. In some states they must sign it or it must go out in
    their name."
-4. A cover email, 40 to 80 words. Leave the price out of the email, because people forward emails.
+4. Each line in `at_hand_over`. In Texas this is the brokerage services form. If the agent will send the form with the file, add
+   this to the email body: "The Texas Information About Brokerage Services form is attached."
+5. A cover email, 40 to 80 words. Leave the price out of the email, because people forward emails. Call the file by its
+   `title`, in the subject too. Do not use any word in `do_not_use_these_words`. Put the subject and the email in `email.txt` and run
+   `python scripts/state_words.py email` with the same choices as in part 1 and `--file email.txt`. Fix it until it prints `PASS`.
 
 ## Keep it honest and safe
 

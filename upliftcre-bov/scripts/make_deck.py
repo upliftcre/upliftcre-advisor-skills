@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Make the BOV slides. Usage: python make_deck.py bov.json bov.pptx      Needs python-pptx.
+"""Make the BOV slides. Usage: python make_deck.py bov.json "Broker Price Opinion - 1200 Main St.pptx"
+Needs python-pptx. Name the file with the state's title. The check reads the file name too.
 
 One file, bov.json, holds the facts. This script adds the state's title and legal words, does the
 math, draws the pages, and then checks the finished file. It never fills in a missing fact: it
@@ -270,9 +271,16 @@ def build(d, out, folder=Path(".")):
     legal_long.clear()
     deal = d.get("deal")
     sf = d.get("statement_file")
+    fee = d.get("fee")
+    if fee not in (None, True, False):
+        raise pm.Bad('"fee" must be true or false.')
     args = argparse.Namespace(state=str(d.get("state") or ""), deal=deal, use=d.get("use"), broker=str(d.get("broker") or ""),
                               agent=str(d.get("agent") or ""), broker_checked=d.get("broker_checked"), title=d.get("title"),
-                              statement_file=folder / sf if sf else None)
+                              statement_file=folder / sf if sf else None,
+                              broker_chose=d.get("broker_chose"), fee={True: "yes", False: "no"}.get(fee),
+                              **{k: d.get(k) for k in ("broker_phone", "license_type", "license_number")})
+    if args.broker_chose not in (None, "state-statement", "plain-line"):
+        raise pm.Bad('"broker_chose" must be "state-statement" or "plain-line".')
     if deal not in ("sale", "lease") or d.get("use") not in ("listing", "other"):
         raise pm.Bad('"deal" must be "sale" or "lease", and "use" must be "listing" or "other".')
     rc, want = sw.plan(args)
@@ -302,7 +310,10 @@ def build(d, out, folder=Path(".")):
     address, owner, date = need(d, "address", "address"), need(d, "owner", "owner's name"), need(d, "date", "date")
     place = ", ".join(x for x in (address, d.get("city")) if x)
     phone = need(d, "phone", "agent's phone")
-    deck = Deck(d, brand, ("  ·  ".join(x for x in (args.agent, phone, d.get("email")) if x), f"{address}  ·  {want['title']}"), folder)
+    # Where the state wants the brokerage's phone, it goes next to the agent's phone on every page.
+    firm = f"{args.broker.strip()}, {d.get('broker_phone') or '[Agent to add: brokerage phone]'}" if "brokerage phone" in want["byline_wants"] else None
+    same = want["broker_contact_same_size"]
+    deck = Deck(d, brand, ("  ·  ".join(x for x in (args.agent, phone, d.get("email"), firm) if x), f"{address}  ·  {want['title']}"), folder)
     pics = {k: folder / v for k, v in (d.get("photos") or {}).items() if v}
 
     # Cover. The legal statement keeps its full size and length. The photo gives up room for it.
@@ -327,7 +338,7 @@ def build(d, out, folder=Path(".")):
     text(s, M, y, CW, .4, place, 20, WHITE, bold=True, least=14)
     text(s, M, y + .4, CW, .3, d.get("summary") or "", 14, PALE)
     text(s, M, y + .8, CW, .3, f"Prepared for {owner}  ·  {date}", 13, WHITE)
-    text(s, M, y + 1.1, CW, .3, want["byline"], 13, WHITE)
+    text(s, M, y + 1.1, CW, .45, want["byline"], 13, WHITE)
 
     # The answer
     s = deck.page("The answer", want["price_label"], dark=True)
@@ -455,7 +466,7 @@ def build(d, out, folder=Path(".")):
     table(s, rows, M, TOP, CW, [2.1, 5, 2.8] if sees else [2.1, 7.8], size=14, room=4.7, tall=.62)
     box(s, M, 6.4, CW, .95, fill=PALE)
     text(s, M + .25, 6.5, CW - .5, .3, "Next step", 12, LABEL, bold=True)
-    text(s, M + .25, 6.78, CW - .5, .5, need(d, "next_step", "next step"), 15, DARK, bold=True)
+    text(s, M + .25, 6.78, CW - .5, .5, need(d, "next_step", "next step"), 13 if same else 15, DARK, bold=True)
 
     # Why us
     if d.get("bio") or d.get("deals") or d.get("reviews"):
@@ -464,8 +475,8 @@ def build(d, out, folder=Path(".")):
         if pics.get("headshot"):
             picture(s, pics["headshot"], M, TOP, 1.7, 2.1)
             x = M + 1.95
-        text(s, x, TOP, 5, .3, args.agent, 15, DARK, bold=True)
-        text(s, x, TOP + .3, 6, .3, "  ·  ".join(v for v in (d.get("agent_title"), args.broker.strip()) if v), 12, MUTED)
+        text(s, x, TOP, 5, .3, args.agent, 13 if same else 15, DARK, bold=True)
+        text(s, x, TOP + .3, 6, .3, "  ·  ".join(v for v in (d.get("agent_title"), firm or args.broker.strip()) if v), 13 if same else 12, MUTED)
         text(s, x, TOP + .7, W - M - x, 1.4, d.get("bio") or "", 14)
         y = TOP + (2.35 if d.get("bio") or pics.get("headshot") else .85)
         if d.get("deals"):
@@ -477,24 +488,29 @@ def build(d, out, folder=Path(".")):
 
     # The fine print
     parts, given = [], d.get("state_parts") or {}
-    for p in want["must_include"] + (want["must_include_if_a_fee_is_charged"] if d.get("fee") else []):
+    own = want["interest_line"]
+    if own and d.get("no_ownership_interest") is True:  # only after the agent said so
+        given = {own["part"]: own["print_if_no"], **given}
+    for p in want["must_include"] + (want["must_include_if_a_fee_is_charged"] if fee else []):
         if re.search(r"signature", p, re.I):
             continue  # the signature lines below cover it
         auto = date if p == "Effective date" else args.broker.strip() if p == "Name of the brokerage firm" else None
         parts.append((p, given.get(p) or auto or f"[Agent to add: {p[0].lower() + p[1:]}]"))
-    parts += [(k, v) for k, v in given.items() if k not in dict(parts)]
+    parts += [(k, v) for k, v in given.items() if k not in dict(parts) and k in (d.get("state_parts") or {})]
     if parts:
         s = deck.page("The fine print", "About this opinion")
-        y, half = [TOP, TOP], (CW - .4) / 2
+        y, half, full = [TOP, TOP], (CW - .4) / 2, BOTTOM + .2
         for p, v in parts:
             i = 0 if y[0] <= y[1] else 1
             h = lines_needed(v, half, 12) * 12 * 1.2 / 72 + .05
             head = lines_needed(p, half, 12, True) * 12 * 1.2 / 72 + .05
+            if y[i] + head + h > full and max(y) > TOP:
+                s, y, i = deck.page("The fine print", "About this opinion"), [TOP, TOP], 0
             text(s, M + i * (half + .4), y[i], half, head, p, 12, DARK, bold=True)
             text(s, M + i * (half + .4), y[i] + head, half, h, v, 12)
+            if y[i] + head + h > full:
+                too_long.append(p)
             y[i] += head + h + .17
-        if max(y) > BOTTOM + .2:
-            too_long.append("the state parts")
     s = deck.page("The fine print", "What this rests on, and what would change it")
     half = (CW - .4) / 2
     rests = d.get("rests_on") or ["[Agent to add: what this rests on, and what you did not check]"]
@@ -521,8 +537,8 @@ def build(d, out, folder=Path(".")):
     say += ["FAIL. It is not ready for the owner."] + ["- " + b for b in bad] if bad else ["PASS"]
     if m["warnings"] + want["warnings"]:
         say += ["Tell the agent:"] + ["- " + w for w in m["warnings"] + want["warnings"]]
-    if want["must_include_if_a_fee_is_charged"] and not d.get("fee"):
-        say.append("- This state wants more parts when the agent charges a fee. If they do, set \"fee\" to true.")
+    if want["at_hand_over"]:
+        say += ["When you hand it over, say:"] + ["- " + w for w in want["at_hand_over"]]
     return (1 if bad else 0), say
 
 

@@ -27,7 +27,8 @@ def facts(state="Texas", deal="sale", **k):
          "agent_low": 2100000 if deal == "sale" else 19, "agent_high": 2300000 if deal == "sale" else 20,
          "agent_asking": 2300000 if deal == "sale" else 20, "reasons": ["Three deals point here."],
          "property": [["Type", "Warehouse"]], "plan": [{"when": "This week", "what": "Put up a listing page"}],
-         "next_step": "Call me.", "rests_on": ["Facts from the owner"], "range_note": "The deals are close in size.", "lease_type": "NNN" if deal == "lease" else None}
+         "next_step": "Call me.", "rests_on": ["Facts from the owner"], "range_note": "The deals are close in size.", "lease_type": "NNN" if deal == "lease" else None,
+         "broker_phone": "212-555-0100", "license_type": "Licensed Real Estate Salesperson", "license_number": "01234567", "fee": False}
     d.update(k)
     return d
 
@@ -35,7 +36,7 @@ def facts(state="Texas", deal="sale", **k):
 class Deck(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
-        self.out = self.dir / "bov.pptx"
+        self.out = self.dir / "Price Opinion.pptx"
 
     def make(self, *a, **k):
         d = facts(*a, **k)
@@ -49,9 +50,10 @@ class Deck(unittest.TestCase):
             return "\n".join(c.text for r in sh.table.rows for c in r.cells) if sh.has_table else ""
         return ["\n".join(of(sh) for sh in s.shapes) for s in Presentation(str(self.out)).slides]
 
-    def plan(self, state, deal, **k):
+    def plan(self, state, deal):
         a = md.argparse.Namespace(state=state, deal=deal, use="listing", broker="Sample Realty LLC", agent="Dana Reyes",
-                                  broker_checked=None, title=None, statement_file=None)
+                                  broker_checked=None, title=None, statement_file=None, fee="yes", broker_phone="212-555-0100",
+                                  license_type="Licensed Real Estate Salesperson", license_number="01234567")
         return sw.plan(a)
 
     def test_every_state_sale_and_lease(self):
@@ -69,6 +71,7 @@ class Deck(unittest.TestCase):
                     page1 = self.words()[0]
                     self.assertIn(want["statement"], page1)
                     self.assertIn(want["title"], page1)
+                    self.assertIn(want["byline"], page1)
                     done += 1
         self.assertGreater(done, 12)
 
@@ -76,6 +79,77 @@ class Deck(unittest.TestCase):
         self.assertEqual(self.make("Tennessee")[0], 3)
         self.assertEqual(self.make(use="other")[0], 3)
         self.assertFalse(self.out.exists())
+
+    def test_new_facts_reach_the_file(self):
+        """Each of these inputs must get from bov.json to the words and to the check."""
+        page = "Submitted by Sample Realty LLC"
+        for state, key, mark in (("California", "license_number", "license number"), ("New York", "license_type", "license type"),
+                                 ("New York", "broker_phone", "brokerage phone"), ("Pennsylvania", "broker_phone", "brokerage phone")):
+            with self.subTest(state=state, key=key):
+                rc, say = self.make(state)
+                self.assertEqual(rc, 0, say)
+                self.assertIn(page, self.words()[0])
+                rc, say = self.make(state, **{key: None})
+                self.assertEqual(rc, 1)
+                self.assertIn(mark, say)
+        rc, say = self.make("North Carolina", fee=None)
+        self.assertEqual(rc, 1)
+        self.assertIn("charging a fee", say)
+        with self.assertRaises(pm.Bad):
+            self.make("North Carolina", fee="yes")
+
+    def test_texas_lease_needs_the_brokers_choice(self):
+        tx = json.loads(sw.RULES.read_text(encoding="utf-8"))["states"]["TX"]["statement"]
+        self.assertEqual(self.make("Texas", "lease", broker_checked="Pat Boss")[0], 3)
+        self.assertFalse(self.out.exists())
+        for choice, shown in (("plain-line", False), ("state-statement", True)):
+            rc, say = self.make("Texas", "lease", broker_checked="Pat Boss", broker_chose=choice)
+            self.assertEqual(rc, 0, say)
+            self.assertEqual(tx in self.words()[0], shown)
+        with self.assertRaises(pm.Bad):
+            self.make("Texas", "lease", broker_checked="Pat Boss", broker_chose="you pick")
+
+    def test_no_ownership_line_only_after_the_agent_said_so(self):
+        want = self.plan("Illinois", "sale")[1]
+        own = want["interest_line"]
+        parts = {p: "Text for this part." for p in want["must_include"] if p != own["part"]}
+        rc, say = self.make("Illinois", state_parts=parts)
+        self.assertEqual(rc, 1)
+        self.assertNotIn("no ownership interest", "\n".join(self.words()))
+        rc, say = self.make("Illinois", state_parts=parts, no_ownership_interest=True)
+        self.assertEqual(rc, 0, say)
+        self.assertIn(own["print_if_no"], "\n".join(self.words()))
+        rc, say = self.make("Illinois", state_parts={**parts, own["part"]: "Dana Reyes owns 10%."})
+        self.assertIn("owns 10%", "\n".join(self.words()))
+
+    def test_a_full_north_carolina_list_gets_a_second_page(self):
+        want = self.plan("North Carolina", "sale")[1]
+        words = "Text that the agent gave for this part, about two lines long, to fill the page as a real one does. "
+        parts = {p: words for p in want["must_include_if_a_fee_is_charged"]}
+        rc, say = self.make("North Carolina", fee=True, state_parts=parts)
+        self.assertEqual(rc, 0, say)
+        self.assertEqual(sum("About this opinion" in w for w in self.words()), 2)
+        rc, say = self.make("North Carolina", fee=True, state_parts={**parts, "Local market conditions": words * 40})
+        self.assertEqual(rc, 1)
+        self.assertIn("Local market conditions", say)
+
+    def test_pennsylvania_phones_are_the_same_size(self):
+        self.make("Pennsylvania", bio="I sell buildings.", next_step="Call Dana at 512-555-0142.")
+        for i, s in enumerate(Presentation(str(self.out)).slides, 1):
+            sizes = {k: [r.font.size.pt for sh in s.shapes if sh.has_text_frame for p in sh.text_frame.paragraphs for r in p.runs if k in r.text]
+                     for k in ("512-555-0142", "Dana Reyes", "Sample Realty LLC, 212-555-0100")}
+            if i > 1:
+                self.assertTrue(sizes["Sample Realty LLC, 212-555-0100"], i)
+            for k in ("512-555-0142", "Dana Reyes"):
+                self.assertLessEqual(max(sizes[k], default=0), 13, (i, k))
+            if "Why work with us" in self.words()[i - 1]:
+                self.assertEqual(max(sizes["Sample Realty LLC, 212-555-0100"]), max(sizes["Dana Reyes"]))
+        cover = [r.font.size.pt for sh in Presentation(str(self.out)).slides[0].shapes if sh.has_text_frame
+                 for p in sh.text_frame.paragraphs for r in p.runs if "212-555-0100" in r.text]
+        self.assertEqual(cover, [13])
+
+    def test_texas_says_to_send_the_form(self):
+        self.assertIn("Information About Brokerage Services", self.make()[1])
 
     def test_words_from_the_broker_stay_whole(self):
         for n, fits in ((5, True), (15, True), (60, False)):

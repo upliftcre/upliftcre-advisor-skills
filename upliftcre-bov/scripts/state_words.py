@@ -3,6 +3,7 @@
 
   get    print the title, the statement and the rules for one state, as JSON
   check  read the finished .pptx or .docx and prove the words are in it
+  email  read the cover email (a text file) and look for words this state does not allow
 
 Exit codes: 0 = go, 1 = check failed, 2 = bad input, 3 = STOP, the agent must ask their broker.
 The legal words come only from ../references/state-rules.json, or from a file the agent's
@@ -23,6 +24,7 @@ A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
 R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+WP = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
 EMU = 914400
 PAPER_WIDTH_IN = 10.0  # room for text on letter paper, turned sideways
 STALE_DAYS = 365
@@ -36,18 +38,59 @@ def find_state(rules, text):
     return None, None
 
 
+def banned(text, words):
+    """Return (word, words around it) for each word this state does not allow. Punctuation cannot hide one."""
+    flat = re.sub(r"[\W_]+", " ", norm(text))
+    found = (re.search(rf"\b(?:{w})\b", flat, re.I) for w in words)
+    return [(m.group(0), flat[max(0, m.start() - 40):m.end() + 40].strip()) for m in found if m]
+
+
+def make_byline(row, a):
+    """Return (byline, what is missing). A missing fact gets a mark, and the check fails on a mark."""
+    row, missing = row or {}, []
+    needs = row.get("byline_needs", [])
+    got = {k: str(getattr(a, k, None) or "").strip() for k in ("broker_phone", "license_type", "license_number")}
+    types = row.get("license_types", [])
+    if types:
+        plain = got["license_type"].lower().removeprefix("licensed ")
+        got["license_type"] = next((t for t in types if t.lower().removeprefix("licensed ") == plain), "")
+    digits = row.get("license_digits")
+    if digits and not re.fullmatch(rf"\d{{{digits}}}", got["license_number"].lstrip("#")):
+        got["license_number"] = ""
+
+    def fact(key, what, more=""):
+        if got[key]:
+            return got[key]
+        missing.append(what + more)
+        return f"[Agent to add: {what}]"
+
+    who, me = a.broker.strip(), a.agent.strip()
+    if "broker_phone" in needs:
+        who += ", " + fact("broker_phone", "brokerage phone")
+    if "license_type" in needs:
+        me += ", " + fact("license_type", "license type", ": " + ", or ".join(types))
+    if "license_number" in needs:
+        me += f", {row['license_label']}" + fact("license_number", "license number", f" ({digits} digits)").lstrip("#")
+    return f"Submitted by {who}. Prepared by {me}.", missing
+
+
 def plan(a, today=None):
     """Return (exit_code, dict)."""
     rules = json.loads(RULES.read_text(encoding="utf-8"))
     code, row = find_state(rules, a.state)
-    stops, warnings = [], []
+    stops, warnings, open_questions = [], [], []
+    fee = {"yes": True, "no": False}.get(getattr(a, "fee", None))
     own_title, own_statement = getattr(a, "title", None), None
     if getattr(a, "statement_file", None):
         own_statement = Path(a.statement_file).read_text(encoding="utf-8-sig").strip()
         if not own_statement:
             stops.append("The statement file is empty.")
     checked = (getattr(a, "broker_checked", None) or "").strip()
-    if (own_title or own_statement) and not checked:
+    chose = getattr(a, "broker_chose", None)
+    fixed = bool(row and row["statement"] and a.deal in row["statement_for"])
+    # Only a broker can open these: a state with no row, and a lease where the rule does not name rent.
+    asks_broker = row is None or (a.deal == "lease" and row["lease"] == "ask_broker")
+    if (own_title or own_statement or chose) and not checked:
         stops.append("Own words need --broker-checked with the name of the person who checked them.")
 
     if not a.broker.strip() or not a.agent.strip():
@@ -58,24 +101,48 @@ def plan(a, today=None):
     if row is None and not checked:
         stops.append(f"There is no checked rule for \"{a.state.strip()}\". The agent must ask their broker "
                      "3 things: may I give this, what title must it have, and what exact statement must it have?")
-    if row and a.deal == "lease" and row["lease"] == "ask_broker" and not checked:
-        stops.append(f"{row['name']}: {row['lease_why']} The agent must ask their broker what to print.")
+    if row and asks_broker and not checked:
+        stops.append(f"{row['name']}: {row['lease_why']} The agent must ask their broker what to print: "
+                     + ("the state's fixed statement, " if row["statement"] else "") + "our plain line, or their own words.")
+    if asks_broker and checked:
+        if row is None and not (own_title or "").strip():
+            stops.append(f"A name is not enough. What title did {checked} say this must have?")
+        if not own_statement and not chose:
+            stops.append(f"A name is not enough. What statement did {checked} say this must have: "
+                         + ("the state's fixed statement, " if row and row["statement"] else "")
+                         + "their own words, or no legal statement, only our plain line?")
+    if own_statement and chose:
+        stops.append("Use the broker's own words, or one of the other choices. Not both.")
+    if chose == "state-statement" and not (row and row["statement"]):
+        stops.append("There is no fixed statement for this state in the list. The broker must give the exact words.")
+    if chose == "plain-line" and fixed:
+        stops.append(f"{row['name']} has a fixed statement. It cannot be left out.")
+    avoid = (row or {}).get("avoid", []) + ["appraisals?", "appraised"]
+    if own_title and banned(own_title, avoid):
+        stops.append(f"{row['name'] if row else 'This skill'} does not allow the title \"{own_title.strip()}\" for a listing pitch. "
+                     "A broker check cannot change that." + (f" The title is \"{row['title']}\"." if row and row.get("title") else ""))
 
     if row:
         warnings += row["warnings"]
+        if row.get("must_include_if_fee"):
+            if fee is None:
+                open_questions.append(f"Are you charging a fee for this opinion? {row['name']} has more rules if you are.")
+            elif fee:
+                warnings.insert(0, "ASK FIRST: " + row["fee_ask_first"])
         if not row["confirmed"]:
             warnings.append("NOT FULLY CONFIRMED. " + row["not_confirmed_why"] + " Ask your broker.")
         age = ((today or datetime.date.today()) - datetime.date.fromisoformat(row["read_on"])).days
         if age > STALE_DAYS:
             warnings.append(f"This rule was last read on {row['read_on']}. Ask your broker if it changed.")
 
-    fixed = row and row["statement"] and a.deal in row["statement_for"]
-    if own_statement and fixed and (a.deal == "sale" or row["lease"] == "ok"):
+    if own_statement and fixed:
         stops.append(f"{row['name']} has a fixed statement. Other words cannot replace it.")
-    if fixed and not own_statement and "licensed real estate broker" in row["statement"]:
+    use_state = fixed or (chose == "state-statement" and row and row["statement"])
+    if use_state and not own_statement and "licensed real estate broker" in row["statement"]:
         warnings.insert(0, "ASK FIRST: the statement says that a licensed real estate broker made this. Is the "
                            f"agent licensed as a broker in {row['name']}? If not, stop. Their managing broker must answer.")
-    statement = own_statement or (row["statement"] if fixed else rules["_our_line"][a.deal])
+    statement = own_statement or (row["statement"] if use_state else rules["_our_line"].get(a.deal))
+    byline, missing = make_byline(row, a)
     out = {
         "go": not stops,
         "state": row["name"] if row else a.state.strip(),
@@ -88,16 +155,24 @@ def plan(a, today=None):
         "title": own_title or (row or {}).get("title") or rules["_default_title"],
         "statement": statement,
         "statement_comes_from": (f"words supplied and checked by {checked}" if own_statement else
-                                 row["source"] if fixed else "UpliftCRE general line, not a legal text"),
+                                 row["source"] + (f", chosen by {checked}" if not fixed else "") if use_state else
+                                 "UpliftCRE general line, not a legal text" + (f", chosen by {checked}" if chose else "")),
         "statement_rule": "Print it word for word.",
         "statement_place": "Page 1, under the title, in one text block",
         "min_font_pt": rules["_min_font_pt"],
         "min_font_pt_on_a_wide_slide": 16,
         "price_label": "Expected sale price range" if a.deal == "sale" else "Expected rent range",
-        "byline": f"Submitted by {a.broker.strip()}. Prepared by {a.agent.strip()}.",
+        "byline": byline,
+        "byline_wants": [x.replace("_", " ").replace("broker phone", "brokerage phone") for x in (row or {}).get("byline_needs", [])],
+        "byline_still_needs": missing,
+        "ask_the_agent": open_questions,
         "must_include": (row or {}).get("must_include", []),
-        "must_include_if_a_fee_is_charged": (row or {}).get("must_include_if_fee", []),
-        "do_not_use_these_words": (row or {}).get("avoid", []) + ["appraisal", "appraised"],
+        "must_include_if_a_fee_is_charged": [] if fee is False else (row or {}).get("must_include_if_fee", []),
+        "interest_line": (row or {}).get("interest_line"),
+        "do_not_use_these_words": avoid,
+        "put_in_the_file_name": own_title or (row or {}).get("title") or rules["_default_title"],
+        "at_hand_over": (row or {}).get("hand_over", []),
+        "broker_contact_same_size": bool((row or {}).get("broker_contact_same_size")),
         "rule_read_on": (row or {}).get("read_on"),
         "source": (row or {}).get("urls", []),
         "broker_check": checked or None,
@@ -157,18 +232,28 @@ def read_pptx(path):
 
 
 def read_docx(path):
-    paras, page = [], 1
+    """Like read_pptx. Word does not store where pages end, so breaks are counted and the rest is estimated."""
+    paras, page, used = [], 1, 0.0
     with zipfile.ZipFile(path) as z:
         root = ET.fromstring(z.read("word/document.xml"))
+
+    def num(e, key, default):
+        try:
+            return float(e.get(f"{W}{key}"))
+        except (AttributeError, TypeError, ValueError):
+            return default
+    size, margin = root.find(f".//{W}sectPr/{W}pgSz"), root.find(f".//{W}sectPr/{W}pgMar")
+    room = (num(size, "h", 15840) - num(margin, "top", 1440) - num(margin, "bottom", 1440)) / 20
+    wide = (num(size, "w", 12240) - num(margin, "left", 1440) - num(margin, "right", 1440)) / 20
     for p in root.iter(f"{W}p"):
         before = p.find(f"{W}pPr/{W}pageBreakBefore")
         if before is not None and before.get(f"{W}val") not in ("0", "false"):
-            page += 1
+            page, used = page + 1, 0.0
         text, sizes = "", []
         for run in p.iter(f"{W}r"):
             for br in run:
                 if br.tag == f"{W}lastRenderedPageBreak" or (br.tag == f"{W}br" and br.get(f"{W}type") == "page"):
-                    page += 1
+                    page, used = page + 1, 0.0
             if run.find(f"{W}rPr/{W}vanish") is not None:
                 continue
             t = "".join(x.text or "" if x.tag == f"{W}t" else " " for x in run if x.tag in (f"{W}t", f"{W}tab", f"{W}br"))
@@ -177,9 +262,25 @@ def read_docx(path):
             text += t
             sz = run.find(f"{W}rPr/{W}sz")
             sizes.append(int(sz.get(f"{W}val")) / 2 if sz is not None else None)
+        pt = max([x or 11 for x in sizes] or [11])
+        gap = p.find(f"{W}pPr/{W}spacing")
+        tall = (-(-len(text) * pt * .5 // max(wide, 72)) or 1) * pt * 1.2 + num(gap, "before", 0) / 20 + num(gap, "after", 120) / 20
+        tall += sum(int(e.get("cy", 0)) / 12700 for i in p.iter(f"{WP}inline") for e in i.findall(f"{WP}extent"))
+        if used and used + tall > room:
+            page, used = page + 1, 0.0
+        used += tall
         if text.strip():
             paras.append((page, norm(text), None if None in sizes or not sizes else min(sizes)))
+        end = p.find(f"{W}pPr/{W}sectPr")
+        if end is not None and (end.find(f"{W}type") is None or end.find(f"{W}type").get(f"{W}val") != "continuous"):
+            page, used = page + 1, 0.0
     return paras, 1.0
+
+
+def bad_words(text, want, where):
+    rest = re.sub(r"\bnot an appraisal\b|\bappraisal district\b", " ", norm(text), flags=re.I)
+    return [f"Do not use \"{w}\" in {where} in this state. Found: \"...{around}...\""
+            for w, around in banned(rest, want["do_not_use_these_words"])]
 
 
 def check(want, path, deal, facts=()):
@@ -197,7 +298,7 @@ def check(want, path, deal, facts=()):
         bad.append(f"Page 1 does not show the title \"{title}\".")
     hits = [p for p in first if statement in p[1]]
     if not hits:
-        bad.append("Page 1 does not have the full statement, word for word, in one text block.")
+        bad.append("Page 1 does not have the full statement, word for word, in one text block. Put it right under the title.")
     elif not any(s is not None and s + 0.01 >= need for _, _, s in hits):
         s = hits[0][2]
         bad.append(f"The statement is {s:g} point. It must be {need:g} or larger." if s else
@@ -213,25 +314,23 @@ def check(want, path, deal, facts=()):
         if not text.strip() or norm(text).lower() not in everything.lower():
             bad.append(f"{what} is not in the file: \"{text}\"")
 
-    rest = re.sub(re.escape(title), " ", everything.replace(statement, " "), flags=re.I)
-    rest = re.sub(r"\bnot an appraisal\b|\bappraisal district\b", " ", rest, flags=re.I)
-    for word in want["do_not_use_these_words"]:
-        m = re.search(rf"\b{word}\b", rest, re.I)
-        if m:
-            around = rest[max(0, m.start() - 40):m.end() + 40].strip()
-            bad.append(f"Do not use \"{m.group(0)}\" in this state. Found: \"...{around}...\"")
+    # The title gets no free pass: a title this state does not allow must fail here too.
+    bad += bad_words(everything.replace(statement, " "), want, "the file")
+    bad += bad_words(Path(path).stem, want, "the file name")
+    bad += [f"Ask the agent first: {q}" for q in want["ask_the_agent"]]
     for _, t, _ in paras:
         # Signature and license lines are the only blanks a finished file may have.
         blank = re.search(r"\[[^\]]*\]|\bTB[DC]\b|\bto be (?:confirmed|determined|added)\b", t, re.I)
         line = re.search(r"_{3,}", t) and not re.search(r"signature|signed|license|date", t, re.I)
         if blank or line:
-            bad.append(f"A blank is still open. The agent must fill it in: \"{t[:80]}\"")
-    return bad
+            what = f"{blank.group(0)} in " if blank else ""
+            bad.append(f"A blank is still open. The agent must fill it in: {what}\"{t[:80]}\"")
+    return list(dict.fromkeys(bad))
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["get", "check"])
+    ap.add_argument("command", choices=["get", "check", "email"])
     ap.add_argument("--state", required=True, help="state where the PROPERTY is, not the agent")
     ap.add_argument("--deal", required=True, choices=["sale", "lease"])
     ap.add_argument("--use", required=True, choices=["listing", "other"])
@@ -240,10 +339,16 @@ def main(argv=None):
     ap.add_argument("--broker-checked", help="name of the person at the brokerage who checked the state rule")
     ap.add_argument("--title", help="title that person gave")
     ap.add_argument("--statement-file", help="text file with the exact words that person gave")
+    ap.add_argument("--broker-chose", choices=["state-statement", "plain-line"],
+                    help="what that person chose, if they gave no words: the state's fixed statement, or no legal statement")
+    ap.add_argument("--broker-phone", help="the brokerage's phone, for states that want it")
+    ap.add_argument("--license-type", help="the agent's license type, for states that want it")
+    ap.add_argument("--license-number", help="the agent's license number, for states that want it")
+    ap.add_argument("--fee", choices=["yes", "no"], help="is the agent charging a fee for this opinion?")
     ap.add_argument("--range", help="for check: the range the agent picked, as printed in the file")
     ap.add_argument("--address", help="for check: the property's street address, as printed in the file")
     ap.add_argument("--owner", help="for check: the owner's name, as printed in the file")
-    ap.add_argument("--file", help="for check: the finished .pptx or .docx")
+    ap.add_argument("--file", help="for check: the finished .pptx or .docx. For email: a .txt file")
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     rc, want = plan(a)
@@ -252,8 +357,14 @@ def main(argv=None):
         return rc
     if rc:
         print("STOP. The file was not checked.\n- " + "\n- ".join(want["stop_reasons"]) +
-              "\nIf their broker already answered, add the same --broker-checked, --title and --statement-file as before.")
+              "\nIf their broker already answered, add the same --broker-checked, --title, and --statement-file or --broker-chose as before.")
         return rc
+    if a.command == "email":
+        if not a.file:
+            ap.error("email needs --file")
+        bad = bad_words(Path(a.file).read_text(encoding="utf-8-sig"), want, "the email")
+        print("PASS" if not bad else "FAIL\n- " + "\n- ".join(bad))
+        return 1 if bad else 0
     if not all((a.file, a.range, a.address, a.owner)):
         ap.error("check needs --file, --range, --address and --owner")
     bad = check(want, a.file, a.deal, [("The agent's range", a.range), ("The address", a.address),

@@ -36,8 +36,13 @@ not have. The script prints a mark for a fact that the pages need, and leaves ou
 - **Photos:** use the agent's own photos, or photos they say they may use. A saved map must be one they may share. Never use an AI
   picture of the property. Use photos if you can get them, because the file looks much better. Put them beside `bov.json`.
 - **`state_parts`:** use each name exactly as the state script printed it in `must_include`. For a fee, also add
-  `"fee": true` and the parts in `must_include_if_a_fee_is_charged`. The script fills in the date, the firm name and the signature lines.
-- **A broker checked the state rule:** add `"broker_checked": "Name"`, and `"title"` or `"statement_file"` if the broker gave them.
+  `"fee": true` and the parts in `must_include_if_a_fee_is_charged`. North Carolina always needs `"fee": true` or `"fee": false`. The script fills in the date, the firm name and the signature lines.
+- **`no_ownership_interest`:** add `true` only after the agent said that they, and people close to them, own no part of the property.
+  The script then prints the fixed line. If they do own a part, put their words in `state_parts`.
+- **Some states want more in the agent line:** `"license_number"` (California), `"broker_phone"` and `"license_type"` (New York),
+  `"broker_phone"` (Pennsylvania).
+- **A broker checked the state rule:** add `"broker_checked": "Name"`, `"title"` if the broker gave one, and the broker's answer about the
+  statement: `"statement_file": "words.txt"`, or `"broker_chose": "state-statement"` or `"plain-line"`. A name alone is not enough.
 - **`rests_on`:** where the facts came from, and what the agent did **not** check. Ask the agent. Do not guess it.
 - **A lease:** give each comp `rent` and `lease_type`, and give the property a `lease_type`.
 - **A comp with an adjustment:** add `"adjustment": "Older roof"`.

@@ -50,7 +50,8 @@ website for facts and proof. It saves nothing on the site.
 - **The title and legal statement follow the state** where the property is. A script supplies them
   and checks the finished file. It covers TX, CA, AZ, CO, WA, IL, FL, NY, GA, NC and PA. For any
   other state it stops until the agent's broker gives the rule.
-- **It is not an appraisal and not legal advice.** The managing broker should read each one first.
+- **It is not an appraisal and not legal advice.** No licensed person has checked the state words. The managing broker should
+  read each one first.
 
 It needs code execution. It can also work from the agent's own facts, without the website connected.
 

@@ -1,5 +1,5 @@
 {
- "_about": "State words for a price opinion made for a listing pitch. Facts with sources, not legal advice. state_words.py reads this file. The AI never writes, changes or shortens a statement. A state with no row stops the job.",
+ "_about": "State words for a price opinion made for a listing pitch. Facts with sources, not legal advice. No licensed person has checked them. These are the words the state's rule prints. The agent's broker decides if they fit the case. state_words.py reads this file. The AI never writes, changes or shortens a statement. A state with no row stops the job.",
  "_default_title": "Broker Opinion of Value",
  "_our_line": {
   "sale": "This is an estimate of sale price, for a possible sale. It is not an appraisal.",
@@ -9,43 +9,55 @@
  "states": {
   "TX": {
    "name": "Texas",
+   "title": "Broker Price Opinion",
+   "hand_over": [
+    "Texas: if you have not yet given this owner the Information About Brokerage Services (IABS) form, send it with this. Name it in the body of the email, not in the signature."
+   ],
    "statement": "This represents an estimated sale price for this property. It is not the same as the opinion of value in an appraisal developed by a licensed appraiser under the Uniform Standards of Professional Appraisal Practice.",
    "statement_for": [
-    "sale",
-    "lease"
+    "sale"
    ],
    "wording": "Word for word, 12-point type or larger, inside the document.",
    "lease": "ask_broker",
    "lease_why": "The fixed Texas words speak of a sale price. The rule does not say what to print for a rent opinion.",
    "submit_in_broker_name": true,
    "warnings": [
-    "Texas bars an \"opinion of value\" by a person who is not a licensed appraiser. The title \"Broker Opinion of Value\" is the UpliftCRE house title. Ask your broker if they want \"Broker Price Opinion\" on the cover."
+    "Texas bars the words \"opinion of value\" for a person who is not a licensed appraiser. The cover says \"Broker Price Opinion\"."
    ],
    "avoid": [
-    "opinion of value"
+    "opinions? of (?:market )?value",
+    "bov"
    ],
    "confirmed": true,
-   "source": "22 Tex. Admin. Code 535.17",
+   "source": "22 Tex. Admin. Code 535.17; for the brokerage services form, Tex. Occ. Code 1101.558 and 22 Tex. Admin. Code 531.20",
    "urls": [
-    "https://www.trec.texas.gov/agency-information/rules-and-laws/trec-rules"
+    "https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-535-17",
+    "https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-531-20",
+    "https://texas.public.law/statutes/tex._occ._code_section_1101.558"
    ],
    "read_on": "2026-12-24"
   },
   "CA": {
    "name": "California",
+   "byline_needs": [
+    "license_number"
+   ],
+   "license_label": "DRE #",
+   "license_digits": 8,
    "statement": null,
    "statement_for": [],
-   "lease": "ask_broker",
-   "lease_why": "The law I read speaks of an opinion of value for real property. It does not name a rent opinion.",
+   "lease": "ok",
    "warnings": [
     "Never call it an appraisal.",
     "A license holder must not knowingly misstate what a property is worth."
    ],
    "confirmed": true,
-   "source": "Cal. Bus. & Prof. Code 11302(b) and 10177.3(a)",
+   "source": "Cal. Bus. & Prof. Code 11302(b), 10177.3(a) and 10140.6(b); 10 CCR 2773(a)",
    "urls": [
     "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=BPC&sectionNum=11302.",
-    "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=BPC&sectionNum=10177.3."
+    "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=BPC&sectionNum=10177.3.",
+    "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=BPC&sectionNum=10140.6.",
+    "https://www.law.cornell.edu/regulations/california/10-CCR-2773"
    ],
    "read_on": "2026-12-24"
   },
@@ -100,6 +112,12 @@
   },
   "IL": {
    "name": "Illinois",
+   "title": "Broker Price Opinion",
+   "interest_line": {
+    "part": "Any interest the broker has, or may have, in the property",
+    "ask": "Do you, or anyone close to you, own any part of this property?",
+    "print_if_no": "The broker who made this has no ownership interest in the property. The broker hopes to be hired to list it."
+   },
    "statement": "This is a broker price opinion/comparative market analysis, not an appraisal of the market value of the real estate, and was prepared by a licensed real estate broker or managing broker who was not acting as a State certified real estate appraiser.",
    "statement_for": [
     "sale",
@@ -133,29 +151,40 @@
    "lease_why": "The law I read names a market analysis, a price opinion and an opinion of value. It does not name a rent opinion.",
    "warnings": [
     "Never call it an appraisal.",
-    "The Florida Real Estate Commission rules (61J2) were not read."
+    "The Florida advertising rule was read. It wants the brokerage's licensed name, and this file prints the name you give. The other commission rules (61J2) were not read."
    ],
    "confirmed": true,
-   "source": "Fla. Stat. 475.612(3)",
+   "source": "Fla. Stat. 475.612(3); Fla. Admin. Code 61J2-10.025",
    "urls": [
-    "http://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0400-0499/0475/Sections/0475.612.html"
+    "http://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0400-0499/0475/Sections/0475.612.html",
+    "https://www.law.cornell.edu/regulations/florida/Fla-Admin-Code-Ann-R-61J2-10-025"
    ],
    "read_on": "2026-12-24"
   },
   "NY": {
    "name": "New York",
+   "byline_needs": [
+    "broker_phone",
+    "license_type"
+   ],
+   "license_types": [
+    "Licensed Real Estate Salesperson",
+    "Licensed Associate Real Estate Broker",
+    "Licensed Real Estate Broker"
+   ],
    "statement": null,
    "statement_for": [],
    "lease": "ok",
    "warnings": [
-    "Never call it \"certified\" or \"licensed\"."
+    "Never call the opinion \"certified\" or \"licensed\". The agent's own license type must be printed."
    ],
    "confirmed": false,
    "not_confirmed_why": "I found no New York rule about broker price opinions. That does not prove there is none.",
-   "source": "N.Y. Exec. Law 160-b; N.Y. Real Prop. Law 440 (only section 440 of Article 12-A was read)",
+   "source": "N.Y. Exec. Law 160-b; 19 NYCRR 175.25(c); N.Y. Real Prop. Law 440 (only section 440 of Article 12-A was read)",
    "urls": [
     "https://www.nysenate.gov/legislation/laws/EXC/160-B",
-    "https://www.nysenate.gov/legislation/laws/RPP/440"
+    "https://www.nysenate.gov/legislation/laws/RPP/440",
+    "https://www.law.cornell.edu/regulations/new-york/19-NYCRR-175.25"
    ],
    "read_on": "2026-12-24"
   },
@@ -172,7 +201,7 @@
    "source": "O.C.G.A. 43-39A-24(b)(2), unofficial copy; Ga. Att'y Gen. Op. 99-15",
    "urls": [
     "https://law.georgia.gov/opinions/99-15",
-    "https://law.onecle.com/georgia/title-43/43-39a-24.html"
+    "https://codes.findlaw.com/ga/title-43-professions-and-businesses/ga-code-sect-43-39a-24/"
    ],
    "read_on": "2026-12-24"
   },
@@ -191,18 +220,27 @@
     "Short description of the property and the interest",
     "Basis for the price, with market data or a cap rate calculation",
     "Assumptions and limits",
-    "Any interest the broker has, or may have, in the property",
+    "Any interest the broker has or may have, including that the broker may represent the owner",
     "Effective date",
     "Broker's name, signature and license number",
     "Name of the brokerage firm",
     "Signature date",
     "A copy of the request for this opinion",
     "At least 3 sold or leased comps, with adjustments",
-    "The reason for any comp older than 6 months"
+    "The reason for any comp older than 6 months",
+    "Inspection inside and outside, or the owner's written waiver",
+    "Local market conditions",
+    "Each method used to reach the price",
+    "Any unsold listing used as a comp, with a description"
    ],
+   "fee_ask_first": "Is the agent a provisional broker? If yes, stop. A provisional broker must not make one for a fee.",
+   "interest_line": {
+    "part": "Any interest the broker has or may have, including that the broker may represent the owner",
+    "ask": "Do you, or anyone close to you, own any part of this property?",
+    "print_if_no": "The broker who made this has no ownership interest in the property. The broker may represent the owner in a sale or lease."
+   },
    "warnings": [
-    "A new (provisional) broker must not make one for a fee.",
-    "The full list below applies when you charge a fee. Ask your broker if they want it on a free one too."
+    "More parts are needed when you charge a fee. Ask your broker if they want them on a free one too."
    ],
    "avoid": [
     "valuations?",
@@ -213,12 +251,18 @@
    "confirmed": true,
    "source": "N.C. Gen. Stat. 93A-83; 21 NCAC 58A .2201 and .2202",
    "urls": [
-    "https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_93A/GS_93A-83.html"
+    "https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_93A/GS_93A-83.html",
+    "http://reports.oah.state.nc.us/ncac/title%2021%20-%20occupational%20licensing%20boards%20and%20commissions/chapter%2058%20-%20real%20estate%20commission/subchapter%20a/21%20ncac%2058a%20.2201.pdf",
+    "http://reports.oah.state.nc.us/ncac/title%2021%20-%20occupational%20licensing%20boards%20and%20commissions/chapter%2058%20-%20real%20estate%20commission/subchapter%20a/21%20ncac%2058a%20.2202.pdf"
    ],
    "read_on": "2026-12-24"
   },
   "PA": {
    "name": "Pennsylvania",
+   "byline_needs": [
+    "broker_phone"
+   ],
+   "broker_contact_same_size": true,
    "title": "Comparative Market Analysis",
    "statement": "This analysis has not been performed in accordance with the Uniform Standards of Professional Appraisal Practice which require valuers to act as unbiased, disinterested third parties with impartiality, objectivity and independence and without accommodation of personal interest. It is not to be construed as an appraisal and may not be used as such for any purpose.",
    "statement_for": [
@@ -230,7 +274,8 @@
    "warnings": [
     "Do not call it a Broker Price Opinion. Pennsylvania allows that name for only 4 uses, and a listing pitch is not one.",
     "Any fee must be paid to the broker.",
-    "Changes to the law after 2018 were not checked."
+    "Changes to the law after 2018 were not checked.",
+    "Print the brokerage's name and phone at the same size as the agent's name and phone."
    ],
    "avoid": [
     "broker price opinion",
@@ -239,9 +284,12 @@
     "bov"
    ],
    "confirmed": true,
-   "source": "Act 75 of 2018, sections 201 and 608.3; 49 Pa. Code 35.502",
+   "source": "Act 75 of 2018, sections 201 and 608.3; 49 Pa. Code 35.305, 35.340 and 35.502",
    "urls": [
-    "https://www.palegis.us/statutes/unconsolidated/law-information/view-statute?36&iFrame=true&txtType=HTM&SessYr=2018&SessInd=0&ActNum=0075."
+    "https://www.palegis.us/statutes/unconsolidated/law-information/view-statute?36&iFrame=true&txtType=HTM&SessYr=2018&SessInd=0&ActNum=0075.",
+    "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/049/chapter35/s35.305.html&d=reduce",
+    "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/049/chapter35/s35.340.html&d=reduce",
+    "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/049/chapter35/s35.502.html&d=reduce"
    ],
    "read_on": "2026-12-24"
   }
