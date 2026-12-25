@@ -29,6 +29,21 @@ EMU = 914400
 PAPER_WIDTH_IN = 10.0  # room for text on letter paper, turned sideways
 STALE_DAYS = 365
 
+# A state's own list of barred words stays as it is. These come on top of it: words for every state,
+# and the other forms of a word that the state bars. {0,4} is the room for words between, as in
+# "opinion of your property's current market value". More room would stop good sentences.
+IN_EVERY_STATE = ["appraisals?", "appraised", "apprais(?:e|es|ing|er|ers)"]
+OTHER_FORMS = {
+    "bov": "bovs?",
+    "bpo": "bpos?",
+    "broker price opinion": "brokers? price opinions?",
+    "broker opinion of value": r"brokers? opinions? of (?:\w+ ){0,4}?values?",
+    "opinions? of (?:market )?value": r"opinions? of (?:\w+ ){0,4}?values?",
+    "values?": "valu(?:e|es|ed|ing|er|ers)",
+}
+# These may stay in the text. A title gets no free words.
+FREE = r"\b(?:not an appraisal|appraisal district|not an appraiser|property appraiser|county appraiser)\b"
+
 
 def find_state(rules, text):
     t = re.sub(r"[^a-z ]", "", text.strip().lower())
@@ -38,11 +53,25 @@ def find_state(rules, text):
     return None, None
 
 
+def all_forms(words):
+    """Return the words, and the other forms that we look for."""
+    return list(dict.fromkeys([*words, *IN_EVERY_STATE, *(OTHER_FORMS[w] for w in words if w in OTHER_FORMS)]))
+
+
 def banned(text, words):
-    """Return (word, words around it) for each word this state does not allow. Punctuation cannot hide one."""
-    flat = re.sub(r"[\W_]+", " ", norm(text))
-    found = (re.search(rf"\b(?:{w})\b", flat, re.I) for w in words)
-    return [(m.group(0), flat[max(0, m.start() - 40):m.end() + 40].strip()) for m in found if m]
+    """Return (word, words around it) for each word this state does not allow, and for its other forms.
+    It does not see letters with a space between them (B. O. V.) or a word with more letters stuck to it (BOV2026)."""
+    text = norm(text)
+    clean = re.sub(r"'s\b", "", text.replace("_", " "), flags=re.I)  # Broker's -> Broker
+    clean = re.sub(r"\b[a-z](?:\.[a-z])+\b", lambda m: m.group(0).replace(".", ""), clean, flags=re.I)  # B.O.V. -> BOV
+    clean, as_it_came = (re.sub(r"[\W_]+", " ", x) for x in (clean, text))
+    found = {}
+    for w in all_forms(words):
+        rx = re.compile(rf"\b(?:{w})\b", re.I)
+        m = rx.search(clean) or rx.search(as_it_came)  # both, so that the cleaning can never hide a word
+        if m:
+            found.setdefault(m.group(0).lower(), (m.group(0), m.string[max(0, m.start() - 40):m.end() + 40].strip()))
+    return list(found.values())
 
 
 def make_byline(row, a):
@@ -117,7 +146,7 @@ def plan(a, today=None):
         stops.append("There is no fixed statement for this state in the list. The broker must give the exact words.")
     if chose == "plain-line" and fixed:
         stops.append(f"{row['name']} has a fixed statement. It cannot be left out.")
-    avoid = (row or {}).get("avoid", []) + ["appraisals?", "appraised"]
+    avoid = all_forms((row or {}).get("avoid", []))
     if own_title and banned(own_title, avoid):
         stops.append(f"{row['name'] if row else 'This skill'} does not allow the title \"{own_title.strip()}\" for a listing pitch. "
                      "A broker check cannot change that." + (f" The title is \"{row['title']}\"." if row and row.get("title") else ""))
@@ -278,7 +307,7 @@ def read_docx(path):
 
 
 def bad_words(text, want, where):
-    rest = re.sub(r"\bnot an appraisal\b|\bappraisal district\b", " ", norm(text), flags=re.I)
+    rest = re.sub(FREE, " ", norm(text), flags=re.I)
     return [f"Do not use \"{w}\" in {where} in this state. Found: \"...{around}...\""
             for w, around in banned(rest, want["do_not_use_these_words"])]
 

@@ -1,7 +1,9 @@
 """Run: python tests/test_state_words.py   (no installs, a few seconds)"""
 import argparse
+import contextlib
 import datetime
 import hashlib
+import io
 import json
 import subprocess
 import sys
@@ -25,6 +27,19 @@ FINGERPRINTS = {
 
 # What some states want in the agent line. A state that does not want one of these ignores it.
 MORE = {"broker_phone": "212-555-0100", "license_type": "Licensed Real Estate Salesperson", "license_number": "01234567", "fee": "no"}
+# What a broker must answer for a state with no row.
+OHIO = {"broker_checked": "Pat Broker", "title": "Price Opinion", "broker_chose": "plain-line"}
+# Other forms of the words that a state bars. Each one must stop in every place that has words.
+OTHER_FORMS = [
+    ("PA", "Broker's Price Opinion"), ("PA", "Broker\u2019s Price Opinion"), ("PA", "BROKER'S PRICE OPINION"),
+    ("PA", "Brokers' Price Opinions"), ("PA", "Broker's_Price_Opinion"),
+    ("PA", "Broker's Opinion of Value"), ("PA", "Brokers Opinion of Fair Market Values"), ("PA", "Broker Opinion of the Property's Current Market Value"),
+    ("PA", "BPOs"), ("PA", "B.P.O."), ("PA", "b.p.o.s"), ("PA", "BOVs"), ("PA", "B.O.V."), ("PA", "12_Oak_B.O.V"),
+    ("TX", "BOVs"), ("TX", "B.O.V."), ("TX", "opinion of fair market value"), ("TX", "opinions of values"),
+    ("TX", "opinion of your property's current market value"), ("TX", "opinion of your property\u2019s current market value"),
+    ("TX", "opinion of the subject property's market value"),
+    ("NC", "valuing the site"), ("NC", "a valuer"), ("NC", "two valuers"),
+] + [(s, w) for s in [*RULES["states"], "Ohio"] for w in ("we appraise it", "who appraises it", "appraising the site", "an appraiser said", "two appraisers")]
 
 
 def args(state="TX", deal="sale", use="listing", broker="Sample Realty LLC", agent="Sam Sample", **k):
@@ -255,6 +270,89 @@ class Check(unittest.TestCase):
                                  ("PA", "Here is your Comparative Market Analysis.", 0), ("TX", "Here is your Broker Price Opinion. It is not an appraisal.", 0)):
             f.write_text(words, encoding="utf-8")
             self.assertEqual(subprocess.run(run + ["--state", state], capture_output=True).returncode, rc, words)
+
+    def places(self, state, words):
+        """What the check says about these words in each place: the file, the file name, the broker's own title and the email."""
+        k = {} if state in RULES["states"] else OHIO
+        deck = self.run_pptx(state, extra=words, name=words, **k)
+        title = get(state, **{**k, "broker_checked": "Pat Broker", "title": words})[1]["stop_reasons"]
+        mail, out = Path(self.d.name) / "email.txt", io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+        mail.write_text(words, encoding="utf-8")
+        more = [x for key, v in k.items() for x in ("--" + key.replace("_", "-"), v)]
+        with contextlib.redirect_stdout(out):
+            sw.main(["email", "--state", state, "--deal", "sale", "--use", "listing", "--broker", "Sample Realty LLC", "--agent", "Sam Sample",
+                     "--file", str(mail), *more])
+            out.flush()
+        return {"file": [x for x in deck if "in the file in" in x],
+                "file name": [x for x in deck if "in the file name in" in x],
+                "title": [x for x in title if "does not allow the title" in x],
+                "email": [x for x in out.buffer.getvalue().decode().splitlines() if "in the email in" in x]}
+
+    def test_other_forms_stop_in_every_place(self):
+        for state, words in OTHER_FORMS:
+            for place, says in self.places(state, words).items():
+                with self.subTest(state=state, words=words, place=place):
+                    self.assertEqual(len(says), 1, says)  # it stops, and says so one time
+
+    def test_what_stopped_before_still_stops(self):
+        for state, words in (("NC", "a value-add deal"), ("NC", "Fort Worth"), ("NC", "i.e.value"), ("NC", "B.O.Value"), ("NC", "what it's valued at"),
+                             ("PA", "BPO's"), ("PA", "e.g.BOV"), ("TX", "opinion-of (market) value"),
+                             ("TX", "opinion of value, not market value"), ("AZ", "not our appraisal")):
+            for place, says in self.places(state, words).items():
+                with self.subTest(state=state, words=words, place=place):
+                    self.assertEqual(len(says), 1, says)
+        # No state bars a word like this one today. The clean text (US) would hide it, so we look at the text as it came too.
+        self.assertTrue(sw.banned("a U.S. rule", ["u s"]))
+
+    def test_free_words_about_an_appraiser(self):
+        """Each free phrase has a twin that must stop. A title gets no free phrase."""
+        for state in [*RULES["states"], "Ohio"]:
+            for free, stops in (("This is not an appraisal.", "This is an appraisal."), ("I am not an appraiser.", "I am an appraiser."),
+                                ("The property appraiser's map", "The bank appraiser's map"), ("Ask the county appraiser.", "Ask the county's own appraiser."),
+                                ("Travis Central Appraisal District", "Travis Central Appraisal")):
+                with self.subTest(state=state, words=free):
+                    self.assertEqual([len(x) for x in self.places(state, free).values()], [0, 0, 1, 0])
+                    self.assertEqual([len(x) for x in self.places(state, stops).values()], [1, 1, 1, 1])
+
+    def test_words_that_are_not_barred_pass(self):
+        for state, words in (("PA", "Suite B, P.O. Box 12"), ("PA", "our opinion of the price"), ("TX", "a value-add deal"), ("TX", "Broker's Price Opinion"),
+                             ("TX", "our opinion of the price range, and a value-add plan"), ("CA", "B.O.V. and BPOs"),
+                             ("CA", "Broker's Opinion of Fair Market Value"), ("NC", "a trustworthy valet"), ("Ohio", "a BOV of the market value")):
+            with self.subTest(state=state, words=words):
+                self.assertEqual([x for says in self.places(state, words).values() for x in says], [])
+
+    def test_our_own_words_pass_in_every_state(self):
+        for state in RULES["states"]:
+            for deal in ("sale", "lease"):
+                for chose in ("plain-line", "state-statement"):
+                    rc, o = get(state, deal, fee="yes")
+                    if rc:
+                        rc, o = get(state, deal, fee="yes", broker_checked="Pat Broker", broker_chose=chose)
+                    if rc:
+                        continue  # no fixed statement to choose
+                    own = [o["title"], o["put_in_the_file_name"], o["price_label"], o["byline"], *o["must_include"], *o["must_include_if_a_fee_is_charged"],
+                           (o["interest_line"] or {}).get("print_if_no", ""), *RULES["_our_line"].values(),
+                           "The Texas Information About Brokerage Services form is attached."]
+                    for words in own:
+                        self.assertEqual(sw.bad_words(words, o, "the file"), [], (state, deal, words))
+                    f = Path(self.d.name) / f"{o['title']} - 12 Oak St.docx"
+                    docx(f, [(o["title"], 30), (o["statement"], 12), (o["byline"], 12), (o["price_label"], 14)])
+                    self.assertEqual(sw.check(o, f, deal), [], (state, deal, chose))
+
+    def test_a_states_own_list_is_enough_to_find_other_forms(self):
+        for state, words in OTHER_FORMS:
+            self.assertTrue(sw.banned(words, RULES["states"].get(state, {}).get("avoid", [])), (state, words))
+
+    def test_every_barred_word_has_its_other_forms(self):
+        """A new word in the rules file must get its other forms in the code, or a place in the short list here."""
+        for state, row in RULES["states"].items():
+            for word in row.get("avoid", []):
+                self.assertTrue(word in sw.OTHER_FORMS or word in ("valuations?", "valued", "worth"), (state, word))
+
+    def test_the_agent_sees_every_word_we_look_for(self):
+        for state, k in [(s, {}) for s in RULES["states"]] + [("Ohio", OHIO)]:
+            told = get(state, **k)[1]["do_not_use_these_words"]
+            self.assertEqual(sw.all_forms(told), told, state)
 
     def test_north_carolina_word_limits(self):
         self.assertTrue(self.run_pptx("NC", extra="What it is worth"))
