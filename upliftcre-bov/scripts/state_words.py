@@ -237,6 +237,7 @@ Para = namedtuple("Para", "text page size boxes in_box", defaults=(None, None, (
 # What the page shows between two words. Without it, two words become one. The optional hyphen (softHyphen) is not here:
 # Word does not show it, so it must not cut a word.
 BETWEEN = {f"{A}br": " ", f"{W}tab": " ", f"{W}ptab": " ", f"{W}br": " ", f"{W}cr": " ", f"{W}sym": " ", f"{WP}inline": " ", f"{W}noBreakHyphen": "-"}
+WORDS = [f"{W}{x}" for x in ("t", "tab", "ptab", "br", "cr")]
 
 
 def is_on(mark):
@@ -267,8 +268,9 @@ def plain(e, hidden=True, boxes=True, off=False):
             text += f" {plain(x, hidden, boxes, off)} " if boxes else ""
         elif not floats(x) and x.tag != f"{W}del":  # what somebody deleted puts nothing between two words
             its = " " if x.tag in (f"{W}pict", f"{W}object") else piece(x)  # a picture in the line, as an old file has it
-            # Hidden words are read beside the pages. A hidden thing that is not a word is nothing. A Fallback has the same box again, for old Word.
-            text += (its if not off or hidden and x.tag == f"{W}t" else "") + plain(x, hidden, boxes and x.tag != f"{MC}Fallback", off)
+            # Hidden words are read beside the pages, with the tabs between them. A hidden sign or picture is nothing.
+            # A Fallback has the same box again, for old Word.
+            text += (its if not off or hidden and x.tag in WORDS else "") + plain(x, hidden, boxes and x.tag != f"{MC}Fallback", off)
     return text
 
 

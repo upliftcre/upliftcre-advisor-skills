@@ -667,6 +667,12 @@ class Check(unittest.TestCase):
                     with self.subTest(name=name, how=how, where=list(k)[0]):
                         self.assertEqual(len(self.run_docx(**k)), 1)
 
+    def test_a_hidden_tab_beside_the_pages(self):
+        """Hidden words in a header count, so the tab or the new line between two of them counts too."""
+        for gap in ("tab", "br", "cr", "ptab"):
+            words = f'<w:p><w:r><w:rPr><w:vanish/></w:rPr><w:t>Broker</w:t><w:{gap}/><w:t>Price Opinion</w:t></w:r></w:p>'
+            self.assertEqual(len(self.run_docx("PA", beside={"header1": words})), 1, gap)
+
     def test_a_symbol_has_no_size(self):
         """A symbol beside the statement is not a word of it. It does not make the statement small, and it does not push it to page 2."""
         said = f'<w:r><w:rPr><w:sz w:val="24"/></w:rPr><w:t>{escape(get("TX")[1]["statement"])}</w:t></w:r>'
