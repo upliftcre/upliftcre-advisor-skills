@@ -17,12 +17,14 @@ import re
 import sys
 import zipfile
 import xml.etree.ElementTree as ET
+from collections import namedtuple
 from pathlib import Path
 
 RULES = Path(__file__).resolve().parent.parent / "references" / "state-rules.json"
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 C = "{http://schemas.openxmlformats.org/drawingml/2006/chart}"
 DC = "{http://purl.org/dc/elements/1.1/}"
+MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
 R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -63,17 +65,18 @@ def all_forms(words):
     return list(dict.fromkeys([*words, *IN_EVERY_STATE, *(OTHER_FORMS[w] for w in words if w in OTHER_FORMS)]))
 
 
-def banned(text, words):
+def banned(text, words, *more):
     """Return (word, words around it) for each word this state does not allow, and for its other forms.
-    It does not see a word with more letters stuck to it (BOV2026)."""
-    text = norm(text)
-    clean = re.sub(r"'s\b", "", text.replace("_", " "), flags=re.I)  # Broker's -> Broker
-    clean = re.sub(r"\b[a-z](?:\.[a-z])+\b", lambda m: m.group(0).replace(".", ""), clean, flags=re.I)  # B.O.V. -> BOV
-    clean, as_it_came = (re.sub(r"[\W_]+", " ", x) for x in (clean, text))
+    It does not see a word with more letters stuck to it (BOV2026). more: the same text, read in another way."""
+    looks = []
+    for t in map(norm, (text, *more)):
+        clean = re.sub(r"'s\b", "", t.replace("_", " "), flags=re.I)  # Broker's -> Broker
+        clean = re.sub(r"\b[a-z](?:\.[a-z])+\b", lambda m: m.group(0).replace(".", ""), clean, flags=re.I)  # B.O.V. -> BOV
+        looks += [re.sub(r"[\W_]+", " ", x) for x in (clean, t)]  # both, so that the cleaning can never hide a word
     found = {}
     for w in all_forms(words):
         rx = re.compile(rf"\b(?:{w})\b", re.I)
-        m = rx.search(clean) or rx.search(as_it_came)  # both, so that the cleaning can never hide a word
+        m = next(filter(None, map(rx.search, looks)), None)
         if m:
             found.setdefault(m.group(0).lower(), (m.group(0), m.string[max(0, m.start() - 40):m.end() + 40].strip()))
     return list(found.values())
@@ -228,23 +231,94 @@ PLACES = {"header": "the header", "footer": "the footer", "footnotes": "the foot
 NOT_TYPED = {"slideLayout": f".//{P}ph/../../..", "slideMaster": f".//{P}ph/../../..", "chart": f".//{A}fld"}
 
 
-def plain(items, ns):
-    """Join the text of these items. A tab or a new line is a space, or two words become one."""
-    gaps = [ns + k for k in ("tab", "ptab", "br", "cr")]
-    return "".join(" " if x.tag in gaps else x.text or "" for x in items if x.tag in (ns + "t", *gaps))
+# One paragraph: its words, its page, its smallest size in points (or None), the words of each text box that hangs on it,
+# and True if it stands in a text box itself.
+Para = namedtuple("Para", "text page size boxes in_box", defaults=(None, None, (), False))
+# What the page shows between two words. Without it, two words become one. The optional hyphen (softHyphen) is not here:
+# Word does not show it, so it must not cut a word.
+BETWEEN = {f"{A}br": " ", f"{W}tab": " ", f"{W}ptab": " ", f"{W}br": " ", f"{W}cr": " ", f"{W}sym": " ", f"{WP}inline": " ", f"{W}noBreakHyphen": "-"}
+WORDS = [f"{W}{x}" for x in ("t", "tab", "ptab", "br", "cr")]
+
+
+def is_on(mark):
+    """Is this mark of Word on? It is on if it is there, but it can also say "off"."""
+    return mark is not None and mark.get(f"{W}val") not in ("0", "false", "off")
+
+
+def piece(x):
+    """Return the words that stand in this one item of a file, or what it puts between two words."""
+    return x.text or "" if x.tag in (f"{A}t", f"{W}t") else BETWEEN.get(x.tag, "")
+
+
+def floats(x):
+    """Is this a thing that floats on the page? If not, it stands in the line, as a letter does. An old Word file says it in a style."""
+    if x.tag == f"{W}pict":
+        style = next((y.get("style") for y in x.iter() if y.get("style")), "")
+        return bool(re.search(r"(?:^|;)\s*position:\s*absolute", style))
+    return x.tag == f"{WP}anchor"
+
+
+def plain(e, hidden=True, boxes=True, off=False):
+    """Return the words of a paragraph, as the page shows them. Word hangs each text box inside a paragraph, even in the middle of a word.
+    A box that stands in the line is read in its place. A box that floats is left out here: it has its own paragraphs."""
+    off = off or is_on(e.find(f"{W}rPr/{W}vanish"))
+    text = ""
+    for x in e:
+        if x.tag in (f"{W}txbxContent", f"{W}p", f"{A}p"):
+            text += f" {plain(x, hidden, boxes, off)} " if boxes else ""
+        elif not floats(x) and x.tag != f"{W}del":  # what somebody deleted puts nothing between two words
+            its = " " if x.tag in (f"{W}pict", f"{W}object") else piece(x)  # a picture in the line, as an old file has it
+            # Hidden words are read beside the pages, with the tabs between them. A hidden sign or picture is nothing.
+            # A Fallback has the same box again, for old Word.
+            text += (its if not off or hidden and x.tag in WORDS else "") + plain(x, hidden, boxes and x.tag != f"{MC}Fallback", off)
+    return text
+
+
+def word_paras(root, hidden=True):
+    """Return (item of the file, Para) for each paragraph of a Word part, also for those in a text box. hidden: read hidden words too."""
+    inside = {p: [q for q in p.iter(f"{W}p") if q is not p] for p in root.iter(f"{W}p")}
+    text = {p: norm(plain(p, hidden)) for p in inside}
+    for both in root.iter(f"{MC}AlternateContent"):  # a new file has each text box two times: for new Word and for old Word
+        copies = [list(x.iter(f"{W}p")) for x in both]
+        for its in copies[1:]:
+            if [text[q] for q in its] == [text[q] for q in copies[0]]:
+                text.update(dict.fromkeys(its, ""))
+    in_box = {q for its in inside.values() for q in its}
+
+    # A box in the line is not here: its words are in the line already.
+    apart = {b for x in root.iter() if floats(x) or x.tag == f"{MC}Fallback" for b in x.iter(f"{W}txbxContent")}
+
+    def boxes(p):
+        all_of_them = [b for b in p.iter(f"{W}txbxContent") if b in apart]
+        in_another = {b for a in all_of_them for b in a.iter(f"{W}txbxContent") if b is not a}
+        words = (" ".join(text[q] for q in b.iter(f"{W}p")).strip() for b in all_of_them if b not in in_another)
+        return tuple(filter(None, words))
+    return [(p, Para(text[p], boxes=boxes(p) if its else (), in_box=p in in_box)) for p, its in inside.items()]
+
+
+def three_looks(paras):
+    """Return the words in three ways, because a text box can stand between two words or hold a part of them.
+    First the lines only: a box must not cut a title on two lines in two. Then all words in order, with the boxes before their line
+    and after it, because we do not know on which side they float. Last the same, with the boxes of a paragraph in the other order:
+    Word does not save them from top to bottom. A phrase in boxes that hang on different paragraphs can still pass."""
+    def with_boxes(turn):
+        both = ((" ".join(x.boxes[::turn]), x.text) for x in lines)
+        return norm(" ".join(f"{b} {line} {b}" if line else b for b, line in both))
+    lines = [x for x in paras if not x.in_box]  # the paragraphs of a box come with the line that it hangs on
+    return norm(" ".join(x.text for x in lines)), with_boxes(1), with_boxes(-1)
 
 
 def texts_in(root):
-    """Return the words of one part: each paragraph, and the words that are not in a paragraph."""
-    texts = [plain(p.iter(), ns) for ns in (A, W) for p in root.iter(f"{ns}p")]
+    """Return a Para for each paragraph of one part, and for the words that are not in a paragraph."""
+    texts = [plain(p) for p in root.iter(f"{A}p")]
     for tag in (f"{C}v", f"{P}text", f"{DC}title"):  # the names in a chart, an old slide comment, the Title property
         texts += [x.text or "" for x in root.iter(tag)]
     texts += [x.get("string", "") for x in root.iter("{urn:schemas-microsoft-com:vml}textpath")]  # a Word watermark
-    return [norm(t) for t in texts]
+    return [x for _, x in word_paras(root)] + [Para(norm(t)) for t in texts]
 
 
 def read_beside(z, pages):
-    """Return (place, texts) for each part in PLACES that these pages, or the file itself, have a link to."""
+    """Return (place, its Paras) for each part in PLACES that these pages, or the file itself, have a link to."""
     kinds, todo, beside = {}, ["", *pages], []  # "" is the file itself
     for name in todo:  # this list grows in the loop
         folder, file = posixpath.split(name)
@@ -265,8 +339,8 @@ def read_beside(z, pages):
 
 
 def read_pptx(path):
-    """Return (paragraphs, beside, factor). A paragraph is (page, text, smallest size in points or None).
-    beside: (place, texts) for words that are not on a page, but that go out with the file. They never count as on page 1."""
+    """Return (Paras, beside, factor).
+    beside: (place, its Paras) for words that are not on a page, but that go out with the file. They never count as on page 1."""
     paras, beside, names = [], [], []
     with zipfile.ZipFile(path) as z:
         pres = ET.fromstring(z.read("ppt/presentation.xml"))
@@ -308,14 +382,14 @@ def read_pptx(path):
                         sz = rpr.get("sz") if rpr is not None else None
                         sizes.append(int(sz) / 100 * scale if sz else None)
                     if text.strip():
-                        paras.append((page, norm(text), None if None in sizes or not sizes else min(sizes)))
+                        paras.append(Para(norm(text), page, None if None in sizes or not sizes else min(sizes)))
         beside += read_beside(z, names)
     return paras, beside, max(1.0, width / PAPER_WIDTH_IN)
 
 
 def read_docx(path):
     """Like read_pptx. Word does not store where pages end, so breaks are counted and the rest is estimated."""
-    paras, page, used = [], 1, 0.0
+    paras, page, used, line_page = [], 1, 0.0, 1
     with zipfile.ZipFile(path) as z:
         root = ET.fromstring(z.read("word/document.xml"))
         beside = read_beside(z, ["word/document.xml"])
@@ -328,23 +402,25 @@ def read_docx(path):
     size, margin = root.find(f".//{W}sectPr/{W}pgSz"), root.find(f".//{W}sectPr/{W}pgMar")
     room = (num(size, "h", 15840) - num(margin, "top", 1440) - num(margin, "bottom", 1440)) / 20
     wide = (num(size, "w", 12240) - num(margin, "left", 1440) - num(margin, "right", 1440)) / 20
-    for p in root.iter(f"{W}p"):
-        before = p.find(f"{W}pPr/{W}pageBreakBefore")
-        if before is not None and before.get(f"{W}val") not in ("0", "false"):
+    for p, para in word_paras(root, hidden=False):
+        if is_on(p.find(f"{W}pPr/{W}pageBreakBefore")):
             page, used = page + 1, 0.0
-        text, sizes = "", []
+        not_in_line = {run for x in p.iter() if floats(x) or x.tag == f"{MC}Fallback" for run in x.iter(f"{W}r")}
+        text, sizes, own = "", [], []
         for run in p.iter(f"{W}r"):
             for br in run:
                 if br.tag == f"{W}lastRenderedPageBreak" or (br.tag == f"{W}br" and br.get(f"{W}type") == "page"):
                     page, used = page + 1, 0.0
-            if run.find(f"{W}rPr/{W}vanish") is not None:
+            if is_on(run.find(f"{W}rPr/{W}vanish")):
                 continue
-            t = plain(run, W)
+            t = "".join(piece(x) for x in run if x.tag not in (f"{W}sym", f"{W}noBreakHyphen"))  # these are not words: no size, no room
             if not t:
                 continue
             text += t
             sz = run.find(f"{W}rPr/{W}sz")
             sizes.append(int(sz.get(f"{W}val")) / 2 if sz is not None else None)
+            if run not in not_in_line:
+                own.append(sizes[-1])
         pt = max([x or 11 for x in sizes] or [11])
         gap = p.find(f"{W}pPr/{W}spacing")
         tall = (-(-len(text) * pt * .5 // max(wide, 72)) or 1) * pt * 1.2 + num(gap, "before", 0) / 20 + num(gap, "after", 120) / 20
@@ -352,18 +428,21 @@ def read_docx(path):
         if used and used + tall > room:
             page, used = page + 1, 0.0
         used += tall
-        if text.strip():
-            paras.append((page, norm(text), None if None in sizes or not sizes else min(sizes)))
+        if not para.in_box:
+            line_page = page  # a box is on the page of the line that it hangs on
+        if para.text or para.boxes:  # a line with no words can still carry boxes
+            paras.append(para._replace(page=line_page, size=None if None in own or not own else min(own)))
         end = p.find(f"{W}pPr/{W}sectPr")
         if end is not None and (end.find(f"{W}type") is None or end.find(f"{W}type").get(f"{W}val") != "continuous"):
             page, used = page + 1, 0.0
     return paras, beside, 1.0
 
 
-def bad_words(text, want, where):
-    rest = re.sub(FREE, " ", norm(text), flags=re.I)
+def bad_words(text, want, where, *more):
+    """Return one line for each word that this state does not allow. more: the same text, read in another way."""
+    text, *more = (re.sub(FREE, " ", norm(t), flags=re.I) for t in (text, *more))
     return [f"Do not use \"{w}\" in {where} in this state. Found: \"...{around}...\""
-            for w, around in banned(rest, want["do_not_use_these_words"])]
+            for w, around in banned(text, want["do_not_use_these_words"], *more)]
 
 
 def check(want, path, deal, facts=()):
@@ -373,43 +452,46 @@ def check(want, path, deal, facts=()):
         return ["Give me the .pptx or .docx file. Check it first, then make the PDF from it."]
     paras, beside, factor = (read_pptx if ext == ".pptx" else read_docx)(path)
     bad = []
-    first = [p for p in paras if p[0] == 1]
+    first = [x for x in paras if x.page == 1]
     statement, title = norm(want["statement"]), norm(want["title"])
     need = round(want["min_font_pt"] * factor, 1)
 
-    if not any(title.lower() in t.lower() for _, t, _ in first):
+    if not any(title.lower() in x.text.lower() for x in first):
         bad.append(f"Page 1 does not show the title \"{title}\".")
-    hits = [p for p in first if statement in p[1]]
+    hits = [x for x in first if statement in x.text]
     if not hits:
         bad.append("Page 1 does not have the full statement, word for word, in one text block. Put it right under the title.")
-    elif not any(s is not None and s + 0.01 >= need for _, _, s in hits):
-        s = hits[0][2]
+    elif not any(x.size is not None and x.size + 0.01 >= need for x in hits):
+        s = hits[0].size
         bad.append(f"The statement is {s:g} point. It must be {need:g} or larger." if s else
                    f"I cannot see the size of the statement. Set {need:g} point or larger on the text itself.")
-    everything = " ".join(t for _, t, _ in paras)
-    if norm(want["byline"]) not in everything:
+
+    def tidy(t):  # a symbol is a space, so "LLC(R)." has a space before the dot
+        return re.sub(r" (?=[.,])", "", norm(t))
+    everything = "\n".join(map(tidy, three_looks(paras)))
+    if tidy(want["byline"]) not in everything:
         bad.append(f"This line is missing: \"{want['byline']}\"")
     label = want["price_label"]
     if label.lower() not in everything.lower():
         bad.append(f"The price must have the label \"{label}\".")
 
     for what, text in facts:
-        if not text.strip() or norm(text).lower() not in everything.lower():
+        if not text.strip() or tidy(text).lower() not in everything.lower():
             bad.append(f"{what} is not in the file: \"{text}\"")
 
     # The title gets no free pass: a title this state does not allow must fail here too.
-    bad += bad_words(everything.replace(statement, " "), want, "the file")
-    for place, texts in beside:
-        bad += bad_words(" ".join(texts).replace(statement, " "), want, place)
+    for place, its in [("the file", paras), *beside]:
+        lines, *more = (t.replace(statement, " ") for t in three_looks(its))
+        bad += bad_words(lines, want, place, *more)
     bad += bad_words(Path(path).stem, want, "the file name")
     bad += [f"Ask the agent first: {q}" for q in want["ask_the_agent"]]
-    for where, t in [("", t) for _, t, _ in paras] + [(f" in {place}", t) for place, texts in beside for t in texts]:
+    for where, x in [("", x) for x in paras] + [(f" in {place}", x) for place, its in beside for x in its]:
         # Signature and license lines are the only blanks a finished file may have.
-        blank = re.search(r"\[[^\]]*\]|\bTB[DC]\b|\bto be (?:confirmed|determined|added)\b", t, re.I)
-        line = re.search(r"_{3,}", t) and not re.search(r"signature|signed|license|date", t, re.I)
+        blank = re.search(r"\[[^\]]*\]|\bTB[DC]\b|\bto be (?:confirmed|determined|added)\b", x.text, re.I)
+        line = re.search(r"_{3,}", x.text) and not re.search(r"signature|signed|license|date", " ".join((x.text, *x.boxes)), re.I)
         if blank or line:
             what = f"{blank.group(0)} in " if blank else ""
-            bad.append(f"A blank is still open{where}. The agent must fill it in: {what}\"{t[:80]}\"")
+            bad.append(f"A blank is still open{where}. The agent must fill it in: {what}\"{x.text[:80]}\"")
     return list(dict.fromkeys(bad))
 
 
