@@ -1,0 +1,32 @@
+{
+  "kw": {
+    "name": "KW Commercial", "site": "https://www.kwcommercial.com",
+    "header": "000000", "stripe": "CE011F", "fill": "1A1A1A", "badge": "CE011F", "head": "CE011F",
+    "subj": "CE011F", "subj_tint": "FBE6E9", "link": "CE011F", "tint": "F5F5F5", "tint2": "FAFAFA",
+    "line": "Each Keller Williams office is independently owned and operated."
+  },
+  "exp": {
+    "name": "eXp Commercial", "site": "https://www.expcommercial.com",
+    "header": "0C0F24", "stripe": "A3B075", "fill": "0C0F24", "badge": "0C0F24", "head": "0C0F24",
+    "subj": "5E6B2E", "subj_tint": "EEF1E4", "link": "0C0F24", "tint": "F3F4F4", "tint2": "F8F9F9",
+    "line": ""
+  },
+  "svn": {
+    "name": "SVN", "site": "https://svn.com",
+    "header": "171715", "stripe": "ED6B26", "fill": "171715", "badge": "ED6B26", "head": "171715",
+    "subj": "C4521A", "subj_tint": "FCEBE1", "link": "C4521A", "tint": "F4F4F3", "tint2": "FAFAF9",
+    "line": "Each SVN® office is independently owned and operated."
+  },
+  "cbc": {
+    "name": "Coldwell Banker Commercial", "site": "https://www.cbcworldwide.com",
+    "header": "012269", "stripe": "1D5EFF", "fill": "012269", "badge": "1D5EFF", "head": "012269",
+    "subj": "1D5EFF", "subj_tint": "E3EBFF", "link": "1D5EFF", "tint": "EEF2FB", "tint2": "F6F8FD",
+    "line": "Each Coldwell Banker Commercial® office is independently owned and operated."
+  },
+  "nai": {
+    "name": "NAI Global", "site": "https://www.naiglobal.com",
+    "header": "1A1A1B", "stripe": "D03238", "fill": "D03238", "badge": "D03238", "head": "D03238",
+    "subj": "D03238", "subj_tint": "FAE6E7", "link": "D03238", "tint": "F4F4F4", "tint2": "FAFAFA",
+    "line": "Each NAI Global member firm is independently owned and operated."
+  }
+}

@@ -19,10 +19,19 @@ Checked against the UpliftCRE platform on 2026-10-22.
 
 ## Offering memorandum (OM) templates
 
-Five branded 15-page OM templates for PowerPoint, plus the `cre-offering-memorandum`
-skill that fills them. The skill interviews the agent, collects the documents, checks
-the facts for conflicts, fills the template and lists the open questions. It works from
-the agent's own files and does not need the website connector.
+Five branded 17-page OM templates for PowerPoint, plus the `cre-offering-memorandum`
+skill that makes a finished OM in the same design. The skill interviews the agent, collects
+the documents, checks the facts for conflicts, makes the OM and checks it, and lists the open
+questions. It works from the agent's own files and does not need the website connector. It
+needs code execution.
+
+- **Public or private.** A public OM leaves out rents, tenant names, income and the reason for
+  the sale until the agent says yes to each one. A private OM shows them, and it says on the
+  cover that it is confidential. The sale of a business is private unless the agent says no.
+- **Any other firm.** The skill can use the firm's own logo and color in the same design.
+- **State forms.** The skill knows the brokerage form rule of nine states (TX, CA, CO, FL, IL, NC,
+  NY, PA and WA), each with its source. No licensed person has checked these notes. For any
+  other state it says: ask your managing broker.
 
 | Brand | Template | Preview |
 |---|---|---|
@@ -33,13 +42,16 @@ the agent's own files and does not need the website connector.
 | NAI Global | [NAI Global OM Template](om-templates/NAI%20Global%20OM%20Template%20-%20DO%20NOT%20TOUCH.pptx) | [all pages](om-templates/previews/nai-global.png) |
 
 Pages: cover, at a glance, property highlights, highest and best use, two photo pages,
-aerial map, labeled area map, survey, sale comparables, demographics, market overview,
-about the agent, brokerage disclosure (for example the Texas IABS form; delete it if
-your state has none), and confidentiality and disclaimer. Agent, team, website,
-state and brokerage details are `{{TOKENS}}` the skill fills in.
+aerial map, labeled area map, survey, rent roll, income and expenses, sale comparables,
+demographics, market overview, about the agent, brokerage disclosure (for example the Texas
+IABS form; delete it if your state has none), and disclaimer. In a template, the details to
+fill in are `{{TOKENS}}`.
 
-To use one: download the template for your brand, keep a clean copy (never edit it
-directly), and install `cre-offering-memorandum.zip` from `dist/`.
+**With the skill:** install `cre-offering-memorandum.zip` from `dist/`. The design is inside it, so
+you do not need a template. Did you install it before? Download it again, and use it in place of
+the old one.
+
+**By hand:** download the template for your brand, and keep a clean copy (never edit it directly).
 
 ## Broker opinion of value (BOV)
 
