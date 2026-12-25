@@ -257,17 +257,18 @@ def floats(x):
     return x.tag == f"{WP}anchor"
 
 
-def plain(e, hidden=True, boxes=True):
+def plain(e, hidden=True, boxes=True, off=False):
     """Return the words of a paragraph, as the page shows them. Word hangs each text box inside a paragraph, even in the middle of a word.
     A box that stands in the line is read in its place. A box that floats is left out here: it has its own paragraphs."""
-    off = not hidden and is_on(e.find(f"{W}rPr/{W}vanish"))
+    off = off or is_on(e.find(f"{W}rPr/{W}vanish"))
     text = ""
     for x in e:
         if x.tag in (f"{W}txbxContent", f"{W}p", f"{A}p"):
-            text += f" {plain(x, hidden, boxes)} " if boxes else ""
-        elif not floats(x):  # a Fallback has the same box again, for old Word
-            text += " " if x.tag in (f"{W}pict", f"{W}object") else ""  # a picture in the line, as an old file has it
-            text += ("" if off else piece(x)) + plain(x, hidden, boxes and x.tag != f"{MC}Fallback")
+            text += f" {plain(x, hidden, boxes, off)} " if boxes else ""
+        elif not floats(x) and x.tag != f"{W}del":  # what somebody deleted puts nothing between two words
+            its = " " if x.tag in (f"{W}pict", f"{W}object") else piece(x)  # a picture in the line, as an old file has it
+            # Hidden words are read beside the pages. A hidden thing that is not a word is nothing. A Fallback has the same box again, for old Word.
+            text += (its if not off or hidden and x.tag == f"{W}t" else "") + plain(x, hidden, boxes and x.tag != f"{MC}Fallback", off)
     return text
 
 
@@ -282,8 +283,11 @@ def word_paras(root, hidden=True):
                 text.update(dict.fromkeys(its, ""))
     in_box = {q for its in inside.values() for q in its}
 
+    # A box in the line is not here: its words are in the line already.
+    apart = {b for x in root.iter() if floats(x) or x.tag == f"{MC}Fallback" for b in x.iter(f"{W}txbxContent")}
+
     def boxes(p):
-        all_of_them = list(p.iter(f"{W}txbxContent"))
+        all_of_them = [b for b in p.iter(f"{W}txbxContent") if b in apart]
         in_another = {b for a in all_of_them for b in a.iter(f"{W}txbxContent") if b is not a}
         words = (" ".join(text[q] for q in b.iter(f"{W}p")).strip() for b in all_of_them if b not in in_another)
         return tuple(filter(None, words))
@@ -383,7 +387,7 @@ def read_pptx(path):
 
 def read_docx(path):
     """Like read_pptx. Word does not store where pages end, so breaks are counted and the rest is estimated."""
-    paras, page, used = [], 1, 0.0
+    paras, page, used, line_page = [], 1, 0.0, 1
     with zipfile.ZipFile(path) as z:
         root = ET.fromstring(z.read("word/document.xml"))
         beside = read_beside(z, ["word/document.xml"])
@@ -407,7 +411,7 @@ def read_docx(path):
                     page, used = page + 1, 0.0
             if is_on(run.find(f"{W}rPr/{W}vanish")):
                 continue
-            t = "".join(map(piece, run))
+            t = "".join(piece(x) for x in run if x.tag not in (f"{W}sym", f"{W}noBreakHyphen"))  # these are not words: no size, no room
             if not t:
                 continue
             text += t
@@ -422,8 +426,10 @@ def read_docx(path):
         if used and used + tall > room:
             page, used = page + 1, 0.0
         used += tall
+        if not para.in_box:
+            line_page = page  # a box is on the page of the line that it hangs on
         if para.text or para.boxes:  # a line with no words can still carry boxes
-            paras.append(para._replace(page=page, size=None if None in own or not own else min(own)))
+            paras.append(para._replace(page=line_page, size=None if None in own or not own else min(own)))
         end = p.find(f"{W}pPr/{W}sectPr")
         if end is not None and (end.find(f"{W}type") is None or end.find(f"{W}type").get(f"{W}val") != "continuous"):
             page, used = page + 1, 0.0
@@ -457,15 +463,18 @@ def check(want, path, deal, facts=()):
         s = hits[0].size
         bad.append(f"The statement is {s:g} point. It must be {need:g} or larger." if s else
                    f"I cannot see the size of the statement. Set {need:g} point or larger on the text itself.")
-    everything = "\n".join(three_looks(paras))
-    if norm(want["byline"]) not in everything:
+
+    def tidy(t):  # a symbol is a space, so "LLC(R)." has a space before the dot
+        return re.sub(r" (?=[.,])", "", norm(t))
+    everything = "\n".join(map(tidy, three_looks(paras)))
+    if tidy(want["byline"]) not in everything:
         bad.append(f"This line is missing: \"{want['byline']}\"")
     label = want["price_label"]
     if label.lower() not in everything.lower():
         bad.append(f"The price must have the label \"{label}\".")
 
     for what, text in facts:
-        if not text.strip() or norm(text).lower() not in everything.lower():
+        if not text.strip() or tidy(text).lower() not in everything.lower():
             bad.append(f"{what} is not in the file: \"{text}\"")
 
     # The title gets no free pass: a title this state does not allow must fail here too.

@@ -600,6 +600,7 @@ class Check(unittest.TestCase):
                 "the box beside its line": ("PA", t("Price Opinion") + b("Your Broker")),
                 "in the line, first": ("PA", b("Broker", inline=True) + t(" Price Opinion")),
                 "in the line, between": ("PA", t("Broker ") + b("Price", inline=True) + t(" Opinion")),
+                "in the line, two lines": ("PA", b("Broker", "Price", inline=True) + t(" Opinion")),
                 "in the line, last": ("PA", t("Broker Price") + b("Opinion", inline=True)),
                 # Word saves two boxes on one paragraph in any order. The page shows the title from top to bottom.
                 "two boxes": ("TX", b("Our Opinion") + b("of Value") + t("Plan")), "two boxes, the last one first": ("TX", b("of Value") + b("Our Opinion") + t("Plan")),
@@ -617,8 +618,9 @@ class Check(unittest.TestCase):
 
     def test_a_text_box_with_other_words_for_old_word(self):
         """Somebody changed the words of a box, but not in its copy for old Word. Old Word shows them, so they count."""
-        new, old = box("Plan").rsplit("Plan", 1)
-        self.assertEqual(len(self.run_docx(extra=f"<w:p>{new}Our BOV{old}</w:p>")), 1)
+        for inline in (False, True):
+            new, old = box("Plan", inline=inline).rsplit("Plan", 1)
+            self.assertEqual(len(self.run_docx(extra=f"<w:p>{new}Our BOV{old}</w:p>")), 1)
 
     def test_a_text_box_does_not_stop_a_good_file(self):
         """A text box that floats does not cut the words that it hangs on. Its words have their own size. The title and the statement may stand in a box."""
@@ -640,6 +642,56 @@ class Check(unittest.TestCase):
                         says = sw.check(w, f, "sale")
                         self.assertEqual(says, [] if good else [f"The statement is {size} point. It must be {w['min_font_pt']} or larger."])
 
+    def test_a_cover_in_text_boxes(self):
+        """Word's own covers hold the title in a box that floats. A box is on the page of the line that it hangs on."""
+        f = Path(self.d.name) / "t.docx"
+        for state in ("TX", "PA", "NC", "CA"):
+            w = get(state)[1]
+            for old in (False, True):
+                title, said = (box(w[k], size=pt * 2, old=old) for k, pt in (("title", 48), ("statement", 12)))
+                for name, first in {"two boxes": title + said, "one box and a typed title": W_T.format(w["title"]) + said}.items():
+                    for before, good in (("", True), ('<w:p><w:r><w:br w:type="page"/></w:r></w:p>', False)):
+                        docx(f, [(f"{before}<w:p>{first}</w:p>", 0), (w["byline"], 12), (w["price_label"], 14)])
+                        with self.subTest(state=state, old=old, name=name, good=good):
+                            says = sw.check(w, f, "sale")
+                            self.assertEqual([x[:6] for x in says], [] if good else ["Page 1"] * 2, says)
+
+    def test_what_does_not_show_cuts_no_word(self):
+        """Deleted with Track Changes, or hidden: a hyphen, a symbol or a picture inside a word."""
+        hide, line = "<w:rPr><w:vanish/></w:rPr>", W_T.format
+        for name, mark in {"hyphen": "<w:noBreakHyphen/>", "symbol": '<w:sym w:font="Wingdings" w:char="F0E0"/>', "picture": "<w:drawing><wp:inline/></w:drawing>",
+                           "old picture": "<w:pict><v:rect xmlns:v='urn:schemas-microsoft-com:vml'/></w:pict>"}.items():
+            for how, cut in (("deleted", f"<w:del><w:r>{mark}</w:r></w:del>"), ("hidden", f"<w:r>{hide}{mark}</w:r>")):
+                words = "<w:p>" + line("Our BO") + cut + line("V") + "</w:p>"
+                for k in ({"extra": words}, {"beside": {"header1": words}}):
+                    with self.subTest(name=name, how=how, where=list(k)[0]):
+                        self.assertEqual(len(self.run_docx(**k)), 1)
+
+    def test_a_symbol_has_no_size(self):
+        """A symbol beside the statement is not a word of it. It does not make the statement small, and it does not push it to page 2."""
+        said = f'<w:r><w:rPr><w:sz w:val="24"/></w:rPr><w:t>{escape(get("TX")[1]["statement"])}</w:t></w:r>'
+        for size in ("", '<w:sz w:val="16"/>', '<w:sz w:val="200"/>'):
+            symbol = f'<w:r><w:rPr>{size}</w:rPr><w:sym w:font="Wingdings" w:char="F0E0"/></w:r>'
+            for words in (symbol + said, said + symbol):
+                with self.subTest(size=size, words=words[:30]):
+                    self.assertEqual(self.run_docx(drop="statement", extra=f"<w:p>{words}</w:p>"), [])
+
+    def test_a_registered_mark_in_the_broker_line(self):
+        """Word saves the mark as a symbol. "LLC(R)." must still be the line "LLC." """
+        mark = '<w:r><w:sym w:font="Symbol" w:char="F0D2"/></w:r>'
+        one, two = get("TX")[1]["byline"].split("LLC")
+        self.assertEqual(self.run_docx(drop="byline", extra="<w:p>" + W_T.format(one + "LLC") + mark + W_T.format(two) + "</w:p>"), [])
+        fact = "<w:p>" + W_T.format("Owner: Acme") + mark + W_T.format(", Inc.") + "</w:p>"
+        self.assertEqual(self.run_docx(extra=fact, facts=[("The owner", "Acme, Inc.")]), [])
+        self.assertEqual(len(self.run_docx(extra=fact, facts=[("The owner", "Acme Inc.")])), 1)
+
+    def test_a_box_as_old_word_writes_it(self):
+        """The kind of shape comes first, and the style can have a space."""
+        logo = box("Sample Realty LLC", old=True).replace("<w:pict>", '<w:pict><v:shapetype xmlns:v="urn:schemas-microsoft-com:vml" id="_x0000_t202"/>')
+        for x in (logo, logo.replace("position:absolute", "margin-left:4pt; position: absolute")):
+            words = "<w:p>" + W_T.format("Opinion of Val") + x + W_T.format("ue") + "</w:p>"
+            self.assertEqual(len(self.run_docx(extra=words)), 1)
+
     def test_a_text_box_in_the_line_can_break_the_statement(self):
         """The owner sees its words in the middle of the statement. So the statement is not there word for word."""
         said = escape(get("CA")[1]["statement"])
@@ -660,6 +712,16 @@ class Check(unittest.TestCase):
             words = "<w:p>" + box("Price opinion", "by your Broker") + line + "</w:p>"
             self.assertEqual(self.run_docx("PA", extra=words), [])
             self.assertEqual(self.run_docx("PA", beside={"header1": words}), [])
+
+        for old in (False, True):  # a box that stands in the line has one place only: after "your"
+            words = "<w:p>" + W_T.format("Price opinion by your ") + box("Broker", inline=True, old=old) + "</w:p>"
+            self.assertEqual(self.run_docx("PA", extra=words), [])
+
+    def test_a_page_break_that_is_off(self):
+        said = escape(get("TX")[1]["statement"])
+        for mark, problems in (("0", 0), ("off", 0), ("1", 1)):
+            words = f'<w:p><w:pPr><w:pageBreakBefore w:val="{mark}"/></w:pPr><w:r><w:rPr><w:sz w:val="24"/></w:rPr><w:t>{said}</w:t></w:r></w:p>'
+            self.assertEqual(len(self.run_docx(drop="statement", extra=words)), problems, mark)
 
     def test_a_signature_line_with_its_name_in_a_text_box(self):
         for name, n in (("Signature", 0), ("Owner", 1)):
