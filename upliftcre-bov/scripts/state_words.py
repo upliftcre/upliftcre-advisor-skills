@@ -34,14 +34,17 @@ STALE_DAYS = 365
 # A state's own list of barred words stays as it is. These come on top of it: words for every state,
 # and the other forms of a word that the state bars. {0,4} is the room for words between, as in
 # "opinion of your property's current market value". More room would stop good sentences.
+# A dot, a dash or a slash is a space when we look, so "b o v" finds B. O. V., B-O-V and B/O/V.
+# All forms of one word stay in one pattern. Two patterns can say the same thing two times.
 IN_EVERY_STATE = ["appraisals?", "appraised", "apprais(?:e|es|ing|er|ers)"]
 OTHER_FORMS = {
-    "bov": "bovs?",
-    "bpo": "bpos?",
+    "bov": "bovs?|b o vs?",
+    "bpo": r"bpos?|b p os?(?! (?:box|boxes|drawer)\b)",  # "Suite B, P.O. Box 12" is not a BPO
     "broker price opinion": "brokers? price opinions?",
-    "broker opinion of value": r"brokers? opinions? of (?:\w+ ){0,4}?values?",
-    "opinions? of (?:market )?value": r"opinions? of (?:\w+ ){0,4}?values?",
-    "values?": "valu(?:e|es|ed|ing|er|ers)",
+    "broker opinion of value": r"brokers? opinions? of (?:\w+ ){0,4}?valu(?:e|es|ations?)",
+    "opinions? of (?:market )?value": r"opinions? of (?:\w+ ){0,4}?valu(?:e|es|ations?)",
+    "values?": "(?:under|over)?valu(?:e|es|ed|ing|er|ers)",
+    "valuations?": "(?:under|over)valuations?",  # not "revaluation": that is the county's tax work
 }
 # These may stay in the text. A title gets no free words.
 FREE = r"\b(?:not an appraisal|appraisal district|not an appraiser|property appraiser|county appraiser)\b"
@@ -62,7 +65,7 @@ def all_forms(words):
 
 def banned(text, words):
     """Return (word, words around it) for each word this state does not allow, and for its other forms.
-    It does not see letters with a space between them (B. O. V.) or a word with more letters stuck to it (BOV2026)."""
+    It does not see a word with more letters stuck to it (BOV2026)."""
     text = norm(text)
     clean = re.sub(r"'s\b", "", text.replace("_", " "), flags=re.I)  # Broker's -> Broker
     clean = re.sub(r"\b[a-z](?:\.[a-z])+\b", lambda m: m.group(0).replace(".", ""), clean, flags=re.I)  # B.O.V. -> BOV

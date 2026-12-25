@@ -39,7 +39,14 @@ OTHER_FORMS = [
     ("TX", "BOVs"), ("TX", "B.O.V."), ("TX", "opinion of fair market value"), ("TX", "opinions of values"),
     ("TX", "opinion of your property's current market value"), ("TX", "opinion of your property\u2019s current market value"),
     ("TX", "opinion of the subject property's market value"),
+    ("TX", "an opinion of market valuation"), ("TX", "opinions of valuations"),
+    ("PA", "Broker's Opinion of Market Valuation"), ("PA", "Brokers' Opinions of Valuations"),
     ("NC", "valuing the site"), ("NC", "a valuer"), ("NC", "two valuers"),
+    ("TX", "B-O-V"), ("TX", "B. O. V."), ("TX", "B/O/V"), ("TX", "two B-O-Vs"), ("TX", "12_Oak_B_O_V"), ("PA", "B-O-V"), ("PA", "B. O. V."),
+    ("PA", "B-P-O"), ("PA", "B. P. O."), ("PA", "B/P/O"), ("PA", "two B-P-Os"), ("PA", "Here is your B-P-O. E-mail me"),
+    ("PA", "a B-P-O for P.O. Box 12"), ("PA", "a B-P-O, boxed with the photos"),
+    ("NC", "undervalued"), ("NC", "an overvalued lot"), ("NC", "do not undervalue it"), ("NC", "who overvalues it"), ("NC", "undervaluing the site"),
+    ("NC", "an undervaluation"), ("NC", "two overvaluations"),
 ] + [(s, w) for s in [*RULES["states"], "Ohio"] for w in ("we appraise it", "who appraises it", "appraising the site", "an appraiser said", "two appraisers")]
 
 
@@ -359,7 +366,7 @@ class Check(unittest.TestCase):
     def places(self, state, words):
         """What the check says about these words in each place: the file, the file name, the broker's own title and the email."""
         k = {} if state in RULES["states"] else OHIO
-        deck = self.run_pptx(state, extra=words, name=words, **k)
+        deck = self.run_pptx(state, extra=words, name=words.replace("/", "_"), **k)  # a file name cannot have a slash
         title = get(state, **{**k, "broker_checked": "Pat Broker", "title": words})[1]["stop_reasons"]
         mail, out = Path(self.d.name) / "email.txt", io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
         mail.write_text(words, encoding="utf-8")
@@ -402,9 +409,22 @@ class Check(unittest.TestCase):
     def test_words_that_are_not_barred_pass(self):
         for state, words in (("PA", "Suite B, P.O. Box 12"), ("PA", "our opinion of the price"), ("TX", "a value-add deal"), ("TX", "Broker's Price Opinion"),
                              ("TX", "our opinion of the price range, and a value-add plan"), ("CA", "B.O.V. and BPOs"),
-                             ("CA", "Broker's Opinion of Fair Market Value"), ("NC", "a trustworthy valet"), ("Ohio", "a BOV of the market value")):
+                             ("CA", "Broker's Opinion of Fair Market Value"), ("NC", "a trustworthy valet"), ("Ohio", "a BOV of the market value"),
+                             ("PA", "Suite B, P. O. Boxes 12 and 14"), ("PA", "Suite B, P.O. Drawer 7"),
+                             ("PA", "It is in Suite B. P.O. Box 12 gets the mail."), ("TX", "an undervalued lot"), ("CA", "B-O-V and B/P/O"),
+                             ("TX", "our opinion of the price, not the county's valuation"),
+                             ("PA", "our broker opinion of the price, not the county's valuation")):
             with self.subTest(state=state, words=words):
                 self.assertEqual([x for says in self.places(state, words).values() for x in says], [])
+
+    def test_normal_sentences_pass(self):
+        for state in ("TX", "PA", "NC"):
+            for words in ("The 2027 county revaluation is done.", "The county revalued the land in 2027.", "The file has a B-O-Z zoning note.",
+                          "Zoning is B-1, and the site is in Lot B, open to the road.", "Plan B is to lease it. O. V. Smith owns the next lot.",
+                          "Mail goes to Unit B, P.O. Box 12.", "Mail goes to Suite B, PO Box 12.", "The B&O Valley Trail is near.", "BP owns the corner lot.",
+                          "The evaluation of the roof took one week.", "An overview of the area is on page 3.", "It is over the creek and under contract."):
+                with self.subTest(state=state, words=words):
+                    self.assertEqual(sw.bad_words(words, get(state)[1], "the file"), [])
 
     def test_our_own_words_pass_in_every_state(self):
         for state in RULES["states"]:
@@ -432,7 +452,7 @@ class Check(unittest.TestCase):
         """A new word in the rules file must get its other forms in the code, or a place in the short list here."""
         for state, row in RULES["states"].items():
             for word in row.get("avoid", []):
-                self.assertTrue(word in sw.OTHER_FORMS or word in ("valuations?", "valued", "worth"), (state, word))
+                self.assertTrue(word in sw.OTHER_FORMS or word in ("valued", "worth"), (state, word))
 
     def test_the_agent_sees_every_word_we_look_for(self):
         for state, k in [(s, {}) for s in RULES["states"]] + [("Ohio", OHIO)]:
