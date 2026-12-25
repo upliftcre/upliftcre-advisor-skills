@@ -601,6 +601,13 @@ class Check(unittest.TestCase):
                 "in the line, first": ("PA", b("Broker", inline=True) + t(" Price Opinion")),
                 "in the line, between": ("PA", t("Broker ") + b("Price", inline=True) + t(" Opinion")),
                 "in the line, last": ("PA", t("Broker Price") + b("Opinion", inline=True)),
+                # Word saves two boxes on one paragraph in any order. The page shows the title from top to bottom.
+                "two boxes": ("TX", b("Our Opinion") + b("of Value") + t("Plan")), "two boxes, the last one first": ("TX", b("of Value") + b("Our Opinion") + t("Plan")),
+                "two boxes and no line, as on a cover": ("TX", b("of Value") + b("Our Opinion")),
+                "a turned box, then the next line": ("TX", b("Our Opinion") + b("Plan") + t("Site") + line + t("of Value")),
+                "two boxes with two lines, the last one first": ("TX", b("of Market", "Value") + b("Our", "Opinion") + t("Plan")),
+                "an old picture in the line": ("TX", t("Our") + '<w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:20pt;height:20pt"/></w:pict></w:r>' + t("BOV")),
+                "an old object in the line": ("TX", t("Our") + '<w:r><w:object><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="width:20pt;height:20pt"/></w:object></w:r>' + t("BOV")),
                 "a drawing from another program in the line": ("TX", "<w:r><w:drawing><wp:inline><a:p><a:r><a:t>Plan</a:t></a:r></a:p></wp:inline></w:drawing></w:r>" + t("BOV summary")),
             }.items():
                 with self.subTest(name=name, old=old, part=part):

@@ -231,9 +231,9 @@ PLACES = {"header": "the header", "footer": "the footer", "footnotes": "the foot
 NOT_TYPED = {"slideLayout": f".//{P}ph/../../..", "slideMaster": f".//{P}ph/../../..", "chart": f".//{A}fld"}
 
 
-# One paragraph: its words, its page, its smallest size in points (or None), the words of the text boxes that hang on it,
+# One paragraph: its words, its page, its smallest size in points (or None), the words of each text box that hangs on it,
 # and True if it stands in a text box itself.
-Para = namedtuple("Para", "text page size boxes in_box", defaults=(None, None, "", False))
+Para = namedtuple("Para", "text page size boxes in_box", defaults=(None, None, (), False))
 # What the page shows between two words. Without it, two words become one. The optional hyphen (softHyphen) is not here:
 # Word does not show it, so it must not cut a word.
 BETWEEN = {f"{A}br": " ", f"{W}tab": " ", f"{W}ptab": " ", f"{W}br": " ", f"{W}cr": " ", f"{W}sym": " ", f"{WP}inline": " ", f"{W}noBreakHyphen": "-"}
@@ -266,6 +266,7 @@ def plain(e, hidden=True, boxes=True):
         if x.tag in (f"{W}txbxContent", f"{W}p", f"{A}p"):
             text += f" {plain(x, hidden, boxes)} " if boxes else ""
         elif not floats(x):  # a Fallback has the same box again, for old Word
+            text += " " if x.tag in (f"{W}pict", f"{W}object") else ""  # a picture in the line, as an old file has it
             text += ("" if off else piece(x)) + plain(x, hidden, boxes and x.tag != f"{MC}Fallback")
     return text
 
@@ -280,13 +281,25 @@ def word_paras(root, hidden=True):
             if [text[q] for q in its] == [text[q] for q in copies[0]]:
                 text.update(dict.fromkeys(its, ""))
     in_box = {q for its in inside.values() for q in its}
-    return [(p, Para(text[p], boxes=" ".join(text[q] for q in its), in_box=p in in_box)) for p, its in inside.items()]
+
+    def boxes(p):
+        all_of_them = list(p.iter(f"{W}txbxContent"))
+        in_another = {b for a in all_of_them for b in a.iter(f"{W}txbxContent") if b is not a}
+        words = (" ".join(text[q] for q in b.iter(f"{W}p")).strip() for b in all_of_them if b not in in_another)
+        return tuple(filter(None, words))
+    return [(p, Para(text[p], boxes=boxes(p) if its else (), in_box=p in in_box)) for p, its in inside.items()]
 
 
-def two_looks(paras):
-    """Return the words in two ways, so that a text box can hide none. First the lines only: a box must not cut a title on two lines in two.
-    Then all words in order, with each box before its line and after it, because we do not know on which side it floats."""
-    return norm(" ".join(x.text for x in paras if not x.in_box)), norm(" ".join(f"{x.boxes} {x.text}" for x in paras if x.text))
+def three_looks(paras):
+    """Return the words in three ways, because a text box can stand between two words or hold a part of them.
+    First the lines only: a box must not cut a title on two lines in two. Then all words in order, with the boxes before their line
+    and after it, because we do not know on which side they float. Last the same, with the boxes of a paragraph in the other order:
+    Word does not save them from top to bottom. A phrase in boxes that hang on different paragraphs can still pass."""
+    def with_boxes(turn):
+        both = ((" ".join(x.boxes[::turn]), x.text) for x in lines)
+        return norm(" ".join(f"{b} {line} {b}" if line else b for b, line in both))
+    lines = [x for x in paras if not x.in_box]  # the paragraphs of a box come with the line that it hangs on
+    return norm(" ".join(x.text for x in lines)), with_boxes(1), with_boxes(-1)
 
 
 def texts_in(root):
@@ -409,7 +422,7 @@ def read_docx(path):
         if used and used + tall > room:
             page, used = page + 1, 0.0
         used += tall
-        if para.text:
+        if para.text or para.boxes:  # a line with no words can still carry boxes
             paras.append(para._replace(page=page, size=None if None in own or not own else min(own)))
         end = p.find(f"{W}pPr/{W}sectPr")
         if end is not None and (end.find(f"{W}type") is None or end.find(f"{W}type").get(f"{W}val") != "continuous"):
@@ -444,7 +457,7 @@ def check(want, path, deal, facts=()):
         s = hits[0].size
         bad.append(f"The statement is {s:g} point. It must be {need:g} or larger." if s else
                    f"I cannot see the size of the statement. Set {need:g} point or larger on the text itself.")
-    everything = "\n".join(two_looks(paras))
+    everything = "\n".join(three_looks(paras))
     if norm(want["byline"]) not in everything:
         bad.append(f"This line is missing: \"{want['byline']}\"")
     label = want["price_label"]
@@ -457,14 +470,14 @@ def check(want, path, deal, facts=()):
 
     # The title gets no free pass: a title this state does not allow must fail here too.
     for place, its in [("the file", paras), *beside]:
-        lines, all_words = (t.replace(statement, " ") for t in two_looks(its))
-        bad += bad_words(lines, want, place, all_words)
+        lines, *more = (t.replace(statement, " ") for t in three_looks(its))
+        bad += bad_words(lines, want, place, *more)
     bad += bad_words(Path(path).stem, want, "the file name")
     bad += [f"Ask the agent first: {q}" for q in want["ask_the_agent"]]
     for where, x in [("", x) for x in paras] + [(f" in {place}", x) for place, its in beside for x in its]:
         # Signature and license lines are the only blanks a finished file may have.
         blank = re.search(r"\[[^\]]*\]|\bTB[DC]\b|\bto be (?:confirmed|determined|added)\b", x.text, re.I)
-        line = re.search(r"_{3,}", x.text) and not re.search(r"signature|signed|license|date", f"{x.text} {x.boxes}", re.I)
+        line = re.search(r"_{3,}", x.text) and not re.search(r"signature|signed|license|date", " ".join((x.text, *x.boxes)), re.I)
         if blank or line:
             what = f"{blank.group(0)} in " if blank else ""
             bad.append(f"A blank is still open{where}. The agent must fill it in: {what}\"{x.text[:80]}\"")
