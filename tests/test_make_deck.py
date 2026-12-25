@@ -165,6 +165,27 @@ class Deck(unittest.TestCase):
                     self.assertNotIn("shorter", say)
                     self.assertEqual("Never cut" in say, not fits)
 
+    def test_words_that_an_agent_puts_beside_the_slides_are_read(self):
+        """A line on the layout or the master shows on every slide. Speaker notes go out with the file."""
+        rc, say = self.make()
+        self.assertEqual(rc, 0, say)
+        want, changed, bad = self.plan("Texas", "sale")[1], self.dir / "Price Opinion 2.pptx", "Broker Opinion of Value"
+
+        def box_on(prs, shapes):
+            box = prs.slides[1].shapes.add_textbox(Inches(4), Inches(.1), Inches(4), Inches(.4))
+            box.text_frame.text = bad
+            shapes._spTree.append(box._element)  # this moves it from the slide
+        for place, edit in {"slide layout": lambda p: box_on(p, p.slides[1].slide_layout.shapes),
+                            "slide master": lambda p: box_on(p, p.slide_master.shapes),
+                            "speaker notes": lambda p: setattr(p.slides[1].notes_slide.notes_text_frame, "text", bad),
+                            "a layout that no slide uses": lambda p: box_on(p, p.slide_layouts[0].shapes)}.items():
+            with self.subTest(place=place):
+                prs = Presentation(str(self.out))
+                edit(prs)
+                prs.save(str(changed))
+                says = sw.check(want, changed, "sale")
+                self.assertEqual([place in x for x in says], [] if "no slide" in place else [True], says)
+
     def test_no_range_makes_no_file(self):
         with self.assertRaises(pm.Bad):
             self.make(agent_low=None, agent_high=None)
