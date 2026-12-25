@@ -215,9 +215,29 @@ def norm(t):
     return re.sub(r"\s+", " ", t).strip()
 
 
+def linked(z, name, kind):
+    """Return the names of the parts of this kind that a part of the file has a link to."""
+    folder, file = posixpath.split(name)
+    links = f"{folder}/_rels/{file}.rels"
+    return [posixpath.normpath(posixpath.join(folder, r.get("Target"))).lstrip("/")
+            for r in (ET.fromstring(z.read(links)) if links in z.namelist() else []) if r.get("Type").endswith("/" + kind)]
+
+
+def plain(items, ns):
+    """Join the text of these items. A tab or a new line is a space, or two words become one."""
+    gaps = [ns + k for k in ("tab", "ptab", "br", "cr")]
+    return "".join(" " if x.tag in gaps else x.text or "" for x in items if x.tag in (ns + "t", *gaps))
+
+
+def texts_in(root, ns):
+    marks = [x.get("string", "") for x in root.iter("{urn:schemas-microsoft-com:vml}textpath")]  # a Word watermark
+    return [norm(t) for t in [plain(p.iter(), ns) for p in root.iter(f"{ns}p")] + marks]
+
+
 def read_pptx(path):
-    """Return (paragraphs, factor). A paragraph is (page, text, smallest size in points or None)."""
-    paras = []
+    """Return (paragraphs, beside, factor). A paragraph is (page, text, smallest size in points or None).
+    beside: (place, texts) for words that are not on one page, but that the owner can see. They never count as on page 1."""
+    paras, beside, others = [], [], {}
     with zipfile.ZipFile(path) as z:
         pres = ET.fromstring(z.read("ppt/presentation.xml"))
         rels = {r.get("Id"): r.get("Target") for r in ET.fromstring(z.read("ppt/_rels/presentation.xml.rels"))}
@@ -230,6 +250,10 @@ def read_pptx(path):
             if root.get("show") in ("0", "false"):
                 continue
             page += 1
+            for layout in linked(z, name, "slideLayout"):
+                others[layout] = "the slide layout"
+                others.update(dict.fromkeys(linked(z, layout, "slideMaster"), "the slide master"))
+            others.update(dict.fromkeys(linked(z, name, "notesSlide"), "the speaker notes"))
             hidden = {id(p) for sp in root.iter()
                       if any(c.get("hidden") in ("1", "true") for c in sp.findall(f"./*/{P}cNvPr"))
                       for p in sp.iter(f"{A}p")}
@@ -257,7 +281,13 @@ def read_pptx(path):
                         sizes.append(int(sz) / 100 * scale if sz else None)
                     if text.strip():
                         paras.append((page, norm(text), None if None in sizes or not sizes else min(sizes)))
-    return paras, max(1.0, width / PAPER_WIDTH_IN)
+        for name, place in others.items():
+            root = ET.fromstring(z.read(name))
+            for sp in list(root.iter(f"{P}sp")):
+                if place != "the speaker notes" and sp.find(f"{P}nvSpPr/{P}nvPr/{P}ph") is not None:
+                    sp.clear()  # help text, such as "Click to add title". It does not show on a slide.
+            beside.append((place, texts_in(root, A)))
+    return paras, beside, max(1.0, width / PAPER_WIDTH_IN)
 
 
 def read_docx(path):
@@ -265,6 +295,8 @@ def read_docx(path):
     paras, page, used = [], 1, 0.0
     with zipfile.ZipFile(path) as z:
         root = ET.fromstring(z.read("word/document.xml"))
+        beside = [(f"the {kind}", texts_in(ET.fromstring(z.read(name)), W))
+                  for kind in ("header", "footer") for name in linked(z, "word/document.xml", kind)]
 
     def num(e, key, default):
         try:
@@ -285,7 +317,7 @@ def read_docx(path):
                     page, used = page + 1, 0.0
             if run.find(f"{W}rPr/{W}vanish") is not None:
                 continue
-            t = "".join(x.text or "" if x.tag == f"{W}t" else " " for x in run if x.tag in (f"{W}t", f"{W}tab", f"{W}br"))
+            t = plain(run, W)
             if not t:
                 continue
             text += t
@@ -303,7 +335,7 @@ def read_docx(path):
         end = p.find(f"{W}pPr/{W}sectPr")
         if end is not None and (end.find(f"{W}type") is None or end.find(f"{W}type").get(f"{W}val") != "continuous"):
             page, used = page + 1, 0.0
-    return paras, 1.0
+    return paras, beside, 1.0
 
 
 def bad_words(text, want, where):
@@ -317,7 +349,7 @@ def check(want, path, deal, facts=()):
     ext = Path(path).suffix.lower()
     if ext not in (".pptx", ".docx"):
         return ["Give me the .pptx or .docx file. Check it first, then make the PDF from it."]
-    paras, factor = (read_pptx if ext == ".pptx" else read_docx)(path)
+    paras, beside, factor = (read_pptx if ext == ".pptx" else read_docx)(path)
     bad = []
     first = [p for p in paras if p[0] == 1]
     statement, title = norm(want["statement"]), norm(want["title"])
@@ -345,9 +377,11 @@ def check(want, path, deal, facts=()):
 
     # The title gets no free pass: a title this state does not allow must fail here too.
     bad += bad_words(everything.replace(statement, " "), want, "the file")
+    for place, texts in beside:
+        bad += bad_words(" ".join(texts).replace(statement, " "), want, place)
     bad += bad_words(Path(path).stem, want, "the file name")
     bad += [f"Ask the agent first: {q}" for q in want["ask_the_agent"]]
-    for _, t, _ in paras:
+    for t in [t for _, t, _ in paras] + [t for _, texts in beside for t in texts]:
         # Signature and license lines are the only blanks a finished file may have.
         blank = re.search(r"\[[^\]]*\]|\bTB[DC]\b|\bto be (?:confirmed|determined|added)\b", t, re.I)
         line = re.search(r"_{3,}", t) and not re.search(r"signature|signed|license|date", t, re.I)

@@ -51,8 +51,17 @@ def get(*a, **k):
     return sw.plan(args(*a, **k), datetime.date(2026, 12, 24))
 
 
-def pptx(path, slides, width=13.333, fit=""):
-    """slides: list of lists of (text, size or None)"""
+def links(z, name, to):
+    """Write the links of one part, as Word and PowerPoint do. to: list of (kind, place)"""
+    folder, file = name.rsplit("/", 1)
+    z.writestr(f"{folder}/_rels/{file}.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + "".join(
+        f'<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}" Target="{place}"/>'
+        for i, (kind, place) in enumerate(to, 1)) + "</Relationships>")
+
+
+def pptx(path, slides, width=13.333, fit="", **beside):
+    """slides: list of lists of (text, size or None). beside: words in the layout, the master or the notes, in the help text
+    of the layout and the master (help), or in a layout that no slide uses (spare). Words that start with <a:p> go in as they are."""
     ns = ('xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
           'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
           'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"')
@@ -73,16 +82,39 @@ def pptx(path, slides, width=13.333, fit=""):
                        f"<p:sld {ns}><p:cSld><p:spTree><p:sp><p:txBody><a:bodyPr>{fit}</a:bodyPr>{body}"
                        "</p:txBody></p:sp></p:spTree></p:cSld></p:sld>")
 
+        def shape(k, ph=""):
+            words = beside.get(k, "")
+            words = words if words.startswith("<a:p>") else f'<a:p><a:r><a:rPr sz="2000"/><a:t>{escape(words)}</a:t></a:r></a:p>'
+            return f"<p:sp><p:nvSpPr><p:nvPr>{ph}</p:nvPr></p:nvSpPr><p:txBody>{words}</p:txBody></p:sp>"
+        if beside:
+            layouts, title = [("slideLayout", f"../slideLayouts/slideLayout{i}.xml") for i in (1, 2)], '<p:ph type="title"/>'
+            for i in n:
+                links(z, f"ppt/slides/slide{i}.xml", layouts[1:] + ([("notesSlide", "/ppt/notesSlides/notesSlide1.xml")] if i == 1 else []))
+            links(z, "ppt/slideLayouts/slideLayout2.xml", [("slideMaster", "../slideMasters/slideMaster1.xml")])
+            links(z, "ppt/slideMasters/slideMaster1.xml", layouts)
+            for name, root, inside in (("slideLayouts/slideLayout1", "sldLayout", shape("spare")),
+                                       ("slideLayouts/slideLayout2", "sldLayout", shape("help", title) + shape("layout")),
+                                       ("slideMasters/slideMaster1", "sldMaster", shape("help", title) + shape("master")),
+                                       ("notesSlides/notesSlide1", "notes", shape("notes", '<p:ph type="body" idx="1"/>'))):
+                z.writestr(f"ppt/{name}.xml", f"<p:{root} {ns}><p:cSld><p:spTree>{inside}</p:spTree></p:cSld></p:{root}>")
 
-def docx(path, paras):
+
+def docx(path, paras, **edges):
+    """edges: header1=words, footer2=words. Words that start with <w:p> go in as they are."""
     ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
-    body = ""
-    for t, s in paras:
-        body += ('<w:p><w:r><w:br w:type="page"/></w:r></w:p>' if t == "PAGE" else
-                 f'<w:p><w:r><w:rPr>{f"<w:sz w:val=%s%d%s/>" % (chr(34), int(s * 2), chr(34)) if s else ""}</w:rPr>'
-                 f"<w:t>{escape(t)}</w:t></w:r></w:p>")
+
+    def para(t, s):
+        return (t if t.startswith("<w:p>") else '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' if t == "PAGE" else
+                f'<w:p><w:r><w:rPr>{f"<w:sz w:val=%s%d%s/>" % (chr(34), int(s * 2), chr(34)) if s else ""}</w:rPr>'
+                f"<w:t>{escape(t)}</w:t></w:r></w:p>")
+    body = "".join(para(t, s) for t, s in paras)
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("word/document.xml", f"<w:document {ns}><w:body>{body}</w:body></w:document>")
+        if edges:
+            links(z, "word/document.xml", [(name[:6], f"{name}.xml") for name in edges])
+        for name, words in edges.items():
+            tag = {"header": "hdr", "footer": "ftr"}[name[:6]]
+            z.writestr(f"word/{name}.xml", f"<w:{tag} {ns}>{para(words, 20)}</w:{tag}>")
 
 
 class Get(unittest.TestCase):
@@ -211,7 +243,7 @@ class Check(unittest.TestCase):
         self.d = tempfile.TemporaryDirectory()
         self.addCleanup(self.d.cleanup)
 
-    def run_pptx(self, state="TX", size=16, drop=None, extra="", width=13.333, fit="", second=False, edit=None, name="t", **k):
+    def run_pptx(self, state="TX", size=16, drop=None, extra="", width=13.333, fit="", second=False, edit=None, name="t", beside=None, **k):
         w = get(state, **k)[1]
         st = edit(w["statement"]) if edit else w["statement"]
         page = {"title": (w["title"].upper(), 40), "statement": (st, size), "byline": (w["byline"], 16)}
@@ -221,8 +253,16 @@ class Check(unittest.TestCase):
         if second:
             first, rest = [x for x in first if x[0] != st], rest + [(st, size)]
         f = Path(self.d.name) / f"{name}.pptx"
-        pptx(f, [first, rest], width, fit)
+        pptx(f, [first, rest], width, fit, **(beside or {}))
         return sw.check(w, f, "sale")
+
+    def run_docx(self, state="TX", size=12, drop=None, extra="Plan", facts=(), edges=None, **k):
+        w = get(state, **k)[1]
+        page = {"title": (w["title"], 30), "statement": (w["statement"], size), "byline": (w["byline"], 12), "price": (w["price_label"], 14), "extra": (extra, 12)}
+        page.pop(drop, None)
+        f = Path(self.d.name) / "t.docx"
+        docx(f, list(page.values()), **(edges or {}))
+        return sw.check(w, f, "sale", facts)
 
     def test_good_files_pass_in_every_state(self):
         for code in RULES["states"]:
@@ -378,6 +418,80 @@ class Check(unittest.TestCase):
         self.assertTrue(any("Page 1" in b for b in sw.check(w, f, "sale")))
         docx(f, top + [(w["statement"], 12)] + filler + end + [(w["statement"], 12)])  # a second copy later is fine
         self.assertEqual(sw.check(w, f, "sale"), [])
+
+    def beside(self, state, words):
+        """What the check says when these words are beside the pages. The files have no other problem."""
+        k = {} if state in RULES["states"] else OHIO
+        return {**{place: self.run_docx(state, edges={part: words}, **k) for part, place in (("header1", "header"), ("footer2", "footer"))},
+                **{place: self.run_pptx(state, beside={part: words}, **k)
+                   for part, place in (("layout", "slide layout"), ("master", "slide master"), ("notes", "speaker notes"))}}
+
+    def test_barred_words_beside_the_pages_stop(self):
+        for state, words in (("TX", "Broker Opinion of Value"), ("TX", "B.O.V."), ("PA", "Broker's Price Opinion"), ("NC", "Oak Street valuation"),
+                             ("AZ", "Desk appraisal"), ("Ohio", "we appraise it")):
+            for place, says in self.beside(state, words).items():
+                with self.subTest(state=state, words=words, place=place):
+                    self.assertEqual(len(says), 1, says)
+                    self.assertIn(f"in the {place} in this state", says[0])
+
+    def test_the_states_own_words_may_be_beside_the_pages(self):
+        for state in RULES["states"]:
+            w = get(state)[1]
+            for words in (w["title"].upper(), w["statement"] + " " + w["byline"]):
+                for place, says in self.beside(state, words).items():
+                    with self.subTest(state=state, words=words, place=place):
+                        self.assertEqual(says, [])
+            words = escape(w["statement"]).split(" ", 5)  # the statement on two lines
+            words = "<w:p><w:r><w:t>" + " ".join(words[:5]) + " </w:t><w:br/><w:t>" + words[5] + "</w:t></w:r></w:p>"
+            self.assertEqual(self.run_docx(state, edges={"footer1": words}), [], state)
+
+    def test_words_beside_the_pages_are_not_on_a_page(self):
+        """With all the words in the header too, the check must say the same as with no header."""
+        w = get("TX")[1]
+        full = " ".join((w["title"], w["statement"], w["byline"], w["price_label"], "12 Oak St"))
+        edges, beside = dict.fromkeys(("header1", "footer1"), full), dict.fromkeys(("layout", "master", "notes"), full)
+        for k in ({"drop": "title"}, {"drop": "statement"}, {"drop": "byline"}, {"size": 11}, {"size": None}):
+            for run, more in ((self.run_docx, {"edges": edges}), (self.run_pptx, {"beside": beside})):
+                with self.subTest(**k, run=run.__name__):
+                    self.assertEqual(len(run(**k)), 1)
+                    self.assertEqual(run(**k, **more), run(**k))
+        for k in ({"drop": "price"}, {"facts": [("The address", "12 Oak St")]}):
+            self.assertEqual(len(self.run_docx(**k)), 1, k)
+            self.assertEqual(self.run_docx(**k, edges=edges), self.run_docx(**k), k)
+
+    def test_open_blanks_beside_the_pages_stop(self):
+        for words, ok in (("[Agent to add: brokerage phone]", False), ("[Type here]", False), ("Asking price: TBD", False), ("Owner: ______", False),
+                          ("Signature: ______ License number: ______", True), ("Page 1 of 3", True)):
+            for place, says in self.beside("TX", words).items():
+                with self.subTest(words=words, place=place):
+                    self.assertEqual(says == [], ok, says)
+
+    def test_a_tab_or_a_new_line_is_a_space(self):
+        """Word's own header with three columns has a special tab (ptab) between the words."""
+        run = "<w:r><w:t>%s</w:t></w:r>"
+        for gap in ("<w:r><w:tab/></w:r>", "<w:r><w:ptab/></w:r>", "<w:r><w:br/></w:r>", "<w:r><w:cr/></w:r>", "</w:p><w:p>"):
+            words = "<w:p>" + run % "Broker Opinion" + gap + run % "of Value" + gap + run % "Sample Realty LLC" + "</w:p>"
+            for k in ({"edges": {"header1": words}}, {"edges": {"footer1": words}}, {"extra": words}):
+                with self.subTest(gap=gap, where=k):
+                    self.assertEqual(len(self.run_docx(**k)), 1)
+        run = "<a:r><a:t>%s</a:t></a:r>"
+        for gap in ("<a:br/>", "</a:p><a:p>"):
+            words = "<a:p>" + run % "Broker Opinion" + gap + run % "of Value" + gap + run % "Sample Realty LLC" + "</a:p>"
+            for part in ("layout", "master", "notes"):
+                with self.subTest(gap=gap, part=part):
+                    self.assertEqual(len(self.run_pptx(beside={part: words})), 1)
+
+    def test_a_watermark_is_read(self):
+        """Word keeps a watermark in the header. Its words are not normal text."""
+        mark = ('<w:p><w:r><w:pict xmlns:v="urn:schemas-microsoft-com:vml"><v:shapetype><v:textpath on="t"/></v:shapetype>'
+                '<v:shape><v:textpath string="%s"/></v:shape></w:pict></w:r></w:p>')
+        for words, problems in (("BROKER OPINION OF VALUE", 1), ("CONFIDENTIAL", 0)):
+            self.assertEqual(len(self.run_docx(edges={"header1": mark % words})), problems, words)
+
+    def test_what_the_owner_cannot_see_does_not_stop(self):
+        """PowerPoint does not show a layout that no slide uses, or help text such as "Click to add title"."""
+        for part in ("spare", "help"):
+            self.assertEqual(self.run_pptx(beside={part: "Broker Opinion of Value"}), [], part)
 
     def test_range_must_be_in_the_file(self):
         w, f = get("TX")[1], Path(self.d.name) / "r.docx"
