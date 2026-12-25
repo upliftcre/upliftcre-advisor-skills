@@ -1,0 +1,74 @@
+{
+  "TX": {
+    "form": "Information About Brokerage Services (IABS)",
+    "in_om": true,
+    "note": "Use the present form, number IABS 1-2. When you email the OM, also attach the form or link to it, and name the form in the text of the email.",
+    "source": "22 TAC 531.20",
+    "url": "https://www.trec.texas.gov/agency-information/rules-and-laws/trec-rules",
+    "read_on": "2026-12-24"
+  },
+  "CA": {
+    "form": "Disclosure Regarding Real Estate Agency Relationship",
+    "in_om": false,
+    "note": "You give it to the owner before the listing agreement. A buyer gets it from their own agent before the offer.",
+    "source": "California Civil Code 2079.13 and 2079.14",
+    "url": "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=2079.14",
+    "read_on": "2026-12-24"
+  },
+  "CO": {
+    "form": "Brokerage Disclosure to Buyer (or to Tenant)",
+    "in_om": false,
+    "note": "Give it to a buyer or tenant before you start to work with them, when you work for the owner.",
+    "source": "C.R.S. 12-10-408(2)(c)",
+    "url": "https://dre.colorado.gov/brokerage-relationship-disclosures",
+    "read_on": "2026-12-24"
+  },
+  "FL": {
+    "form": "",
+    "in_om": false,
+    "note": "Florida's written notice rules are for home sales, not for commercial deals. Land for four homes or fewer, and farm land of 10 acres or less, count as home sales. Ask your managing broker about those.",
+    "source": "Florida Statutes 475.278(5)",
+    "url": "https://www.flsenate.gov/Laws/Statutes/2025/475.278",
+    "read_on": "2026-12-24"
+  },
+  "IL": {
+    "form": "Written notice that you are not the buyer's agent",
+    "in_om": false,
+    "note": "Give it to a buyer who has no agent before they tell you private facts, and no later than the offer.",
+    "source": "225 ILCS 454/15-35(c)",
+    "url": "https://ilga.gov/documents/legislation/ilcs/documents/022504540K15-35.htm",
+    "read_on": "2026-12-24"
+  },
+  "NC": {
+    "form": "Working with Real Estate Agents",
+    "in_om": false,
+    "note": "In every sale, give it to a buyer who has no agent at the first real talk, and go through it with them. The Commission says that a lease does not need it.",
+    "source": "21 NCAC 58A .0104(c)",
+    "url": "https://bulletins.ncrec.gov/top-ten-issues-for-commercial-real-estate-brokers/",
+    "read_on": "2026-12-24"
+  },
+  "NY": {
+    "form": "",
+    "in_om": false,
+    "note": "New York's agency disclosure form is for homes with one to four units, condos and co-ops. It is not for commercial deals.",
+    "source": "Real Property Law 443(2)",
+    "url": "https://www.nysenate.gov/legislation/laws/RPP/443",
+    "read_on": "2026-12-24"
+  },
+  "PA": {
+    "form": "Consumer Notice",
+    "in_om": false,
+    "note": "Give it to each buyer at the first interview. This is also the rule for commercial property.",
+    "source": "49 Pa. Code 35.336",
+    "url": "https://www.pacodeandbulletin.gov/Display/pacode?file=/secure/pacode/data/049/chapter35/s35.336.html",
+    "read_on": "2026-12-24"
+  },
+  "WA": {
+    "form": "Real Estate Brokerage in Washington (the state's pamphlet)",
+    "in_om": false,
+    "note": "Give it to a buyer who has no agent before they sign an offer, and get a signed receipt.",
+    "source": "RCW 18.86.030(1)(f)",
+    "url": "https://app.leg.wa.gov/rcw/default.aspx?cite=18.86.030",
+    "read_on": "2026-12-24"
+  }
+}
