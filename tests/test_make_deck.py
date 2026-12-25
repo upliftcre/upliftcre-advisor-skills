@@ -166,7 +166,7 @@ class Deck(unittest.TestCase):
                     self.assertEqual("Never cut" in say, not fits)
 
     def test_words_that_an_agent_puts_beside_the_slides_are_read(self):
-        """A line on the layout or the master shows on every slide. Speaker notes go out with the file."""
+        """A line on the layout or the master shows on every slide. The other places go out with the file."""
         rc, say = self.make()
         self.assertEqual(rc, 0, say)
         want, changed, bad = self.plan("Texas", "sale")[1], self.dir / "Price Opinion 2.pptx", "Broker Opinion of Value"
@@ -175,10 +175,22 @@ class Deck(unittest.TestCase):
             box = prs.slides[1].shapes.add_textbox(Inches(4), Inches(.1), Inches(4), Inches(.4))
             box.text_frame.text = bad
             shapes._spTree.append(box._element)  # this moves it from the slide
-        for place, edit in {"slide layout": lambda p: box_on(p, p.slides[1].slide_layout.shapes),
-                            "slide master": lambda p: box_on(p, p.slide_master.shapes),
-                            "speaker notes": lambda p: setattr(p.slides[1].notes_slide.notes_text_frame, "text", bad),
-                            "a layout that no slide uses": lambda p: box_on(p, p.slide_layouts[0].shapes)}.items():
+
+        def hidden(prs):
+            slide = prs.slides.add_slide(prs.slides[1].slide_layout)
+            slide._element.set("show", "0")
+            return slide
+
+        def chart(prs):
+            return next(sh.chart for s in prs.slides for sh in s.shapes if sh.has_chart)
+        for place, edit in (("slide layout", lambda p: box_on(p, p.slides[1].slide_layout.shapes)),
+                            ("slide master", lambda p: box_on(p, p.slide_master.shapes)),
+                            ("speaker notes", lambda p: setattr(p.slides[1].notes_slide.notes_text_frame, "text", bad)),
+                            ("speaker notes", lambda p: setattr(hidden(p).notes_slide.notes_text_frame, "text", bad)),
+                            ("a hidden slide", lambda p: box_on(p, hidden(p).shapes)),
+                            ("a chart", lambda p: setattr(chart(p).chart_title.text_frame, "text", bad)),
+                            ("the file's Title property", lambda p: setattr(p.core_properties, "title", bad)),
+                            ("a layout that no slide uses", lambda p: box_on(p, p.slide_layouts[0].shapes))):
             with self.subTest(place=place):
                 prs = Presentation(str(self.out))
                 edit(prs)
