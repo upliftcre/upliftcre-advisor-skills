@@ -21,6 +21,8 @@ from pathlib import Path
 
 RULES = Path(__file__).resolve().parent.parent / "references" / "state-rules.json"
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+C = "{http://schemas.openxmlformats.org/drawingml/2006/chart}"
+DC = "{http://purl.org/dc/elements/1.1/}"
 P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
 R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -215,12 +217,12 @@ def norm(t):
     return re.sub(r"\s+", " ", t).strip()
 
 
-def linked(z, name, kind):
-    """Return the names of the parts of this kind that a part of the file has a link to."""
-    folder, file = posixpath.split(name)
-    links = f"{folder}/_rels/{file}.rels"
-    return [posixpath.normpath(posixpath.join(folder, r.get("Target"))).lstrip("/")
-            for r in (ET.fromstring(z.read(links)) if links in z.namelist() else []) if r.get("Type").endswith("/" + kind)]
+# The parts of a file that are not a page, but that go out with it: the end of the link to a part, and the name of the place.
+PLACES = {"header": "the header", "footer": "the footer", "footnotes": "the footnotes", "endnotes": "the endnotes",
+          "comments": "the comments", "chart": "a chart", "diagramData": "a SmartArt graphic", "slideLayout": "the slide layout",
+          "slideMaster": "the slide master", "notesSlide": "the speaker notes", "core-properties": "the file's Title property (File, Info)"}
+# Words in them that nobody typed and nobody sees: "Click to add title" on a layout, "[VALUE]" in the label of a chart.
+NOT_TYPED = {"slideLayout": f".//{P}ph/../../..", "slideMaster": f".//{P}ph/../../..", "chart": f".//{A}fld"}
 
 
 def plain(items, ns):
@@ -229,15 +231,40 @@ def plain(items, ns):
     return "".join(" " if x.tag in gaps else x.text or "" for x in items if x.tag in (ns + "t", *gaps))
 
 
-def texts_in(root, ns):
-    marks = [x.get("string", "") for x in root.iter("{urn:schemas-microsoft-com:vml}textpath")]  # a Word watermark
-    return [norm(t) for t in [plain(p.iter(), ns) for p in root.iter(f"{ns}p")] + marks]
+def texts_in(root):
+    """Return the words of one part: each paragraph, and the words that are not in a paragraph."""
+    texts = [plain(p.iter(), ns) for ns in (A, W) for p in root.iter(f"{ns}p")]
+    for tag in (f"{C}v", f"{P}text", f"{DC}title"):  # the names in a chart, an old slide comment, the Title property
+        texts += [x.text or "" for x in root.iter(tag)]
+    texts += [x.get("string", "") for x in root.iter("{urn:schemas-microsoft-com:vml}textpath")]  # a Word watermark
+    return [norm(t) for t in texts]
+
+
+def read_beside(z, pages):
+    """Return (place, texts) for each part in PLACES that these pages, or the file itself, have a link to."""
+    kinds, todo, beside = {}, ["", *pages], []  # "" is the file itself
+    for name in todo:  # this list grows in the loop
+        folder, file = posixpath.split(name)
+        links = posixpath.join(folder, "_rels", f"{file}.rels")
+        for r in ET.fromstring(z.read(links)) if links in z.namelist() else []:
+            kind = r.get("Type").split("/")[-1]
+            part = posixpath.normpath(posixpath.join(folder, r.get("Target"))).lstrip("/")
+            # A master has a link to all layouts. A layout that no slide uses does not show.
+            if kind not in PLACES or part in kinds or (kinds.get(name), kind) == ("slideMaster", "slideLayout"):
+                continue
+            kinds[part] = kind
+            todo.append(part)
+            root = ET.fromstring(z.read(part))
+            for x in root.findall(NOT_TYPED[kind]) if kind in NOT_TYPED else []:
+                x.clear()
+            beside.append((PLACES[kind], texts_in(root)))
+    return beside
 
 
 def read_pptx(path):
     """Return (paragraphs, beside, factor). A paragraph is (page, text, smallest size in points or None).
-    beside: (place, texts) for words that are not on one page, but that the owner can see. They never count as on page 1."""
-    paras, beside, others = [], [], {}
+    beside: (place, texts) for words that are not on a page, but that go out with the file. They never count as on page 1."""
+    paras, beside, names = [], [], []
     with zipfile.ZipFile(path) as z:
         pres = ET.fromstring(z.read("ppt/presentation.xml"))
         rels = {r.get("Id"): r.get("Target") for r in ET.fromstring(z.read("ppt/_rels/presentation.xml.rels"))}
@@ -247,13 +274,11 @@ def read_pptx(path):
             target = rels[sid.get(f"{R}id")]
             name = target.lstrip("/") if target.startswith("/") else posixpath.normpath("ppt/" + target)
             root = ET.fromstring(z.read(name))
+            names.append(name)
             if root.get("show") in ("0", "false"):
+                beside.append(("a hidden slide", texts_in(root)))
                 continue
             page += 1
-            for layout in linked(z, name, "slideLayout"):
-                others[layout] = "the slide layout"
-                others.update(dict.fromkeys(linked(z, layout, "slideMaster"), "the slide master"))
-            others.update(dict.fromkeys(linked(z, name, "notesSlide"), "the speaker notes"))
             hidden = {id(p) for sp in root.iter()
                       if any(c.get("hidden") in ("1", "true") for c in sp.findall(f"./*/{P}cNvPr"))
                       for p in sp.iter(f"{A}p")}
@@ -281,12 +306,7 @@ def read_pptx(path):
                         sizes.append(int(sz) / 100 * scale if sz else None)
                     if text.strip():
                         paras.append((page, norm(text), None if None in sizes or not sizes else min(sizes)))
-        for name, place in others.items():
-            root = ET.fromstring(z.read(name))
-            for sp in list(root.iter(f"{P}sp")):
-                if place != "the speaker notes" and sp.find(f"{P}nvSpPr/{P}nvPr/{P}ph") is not None:
-                    sp.clear()  # help text, such as "Click to add title". It does not show on a slide.
-            beside.append((place, texts_in(root, A)))
+        beside += read_beside(z, names)
     return paras, beside, max(1.0, width / PAPER_WIDTH_IN)
 
 
@@ -295,8 +315,7 @@ def read_docx(path):
     paras, page, used = [], 1, 0.0
     with zipfile.ZipFile(path) as z:
         root = ET.fromstring(z.read("word/document.xml"))
-        beside = [(f"the {kind}", texts_in(ET.fromstring(z.read(name)), W))
-                  for kind in ("header", "footer") for name in linked(z, "word/document.xml", kind)]
+        beside = read_beside(z, ["word/document.xml"])
 
     def num(e, key, default):
         try:
@@ -381,13 +400,13 @@ def check(want, path, deal, facts=()):
         bad += bad_words(" ".join(texts).replace(statement, " "), want, place)
     bad += bad_words(Path(path).stem, want, "the file name")
     bad += [f"Ask the agent first: {q}" for q in want["ask_the_agent"]]
-    for t in [t for _, t, _ in paras] + [t for _, texts in beside for t in texts]:
+    for where, t in [("", t) for _, t, _ in paras] + [(f" in {place}", t) for place, texts in beside for t in texts]:
         # Signature and license lines are the only blanks a finished file may have.
         blank = re.search(r"\[[^\]]*\]|\bTB[DC]\b|\bto be (?:confirmed|determined|added)\b", t, re.I)
         line = re.search(r"_{3,}", t) and not re.search(r"signature|signed|license|date", t, re.I)
         if blank or line:
             what = f"{blank.group(0)} in " if blank else ""
-            bad.append(f"A blank is still open. The agent must fill it in: {what}\"{t[:80]}\"")
+            bad.append(f"A blank is still open{where}. The agent must fill it in: {what}\"{t[:80]}\"")
     return list(dict.fromkeys(bad))
 
 
