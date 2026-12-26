@@ -45,8 +45,7 @@ VALUE = rf"valu(?:e|es|ations?)(?!{MARK}\b)"
 IN_EVERY_STATE = ["appraisals?", "appraised", "apprais(?:e|es|ing|er|ers)"]
 OTHER_FORMS = {
     "bov": "bovs?|b o vs?",
-    # "Suite B, P.O. Box 12" and "Building B, P.O.C. is Jane" are not a BPO. "B-P-O c/o Jane" is one.
-    "bpo": r"bpos?|b p os?(?! (?:box|boxes|drawer|c(?! o\b))\b)",
+    "bpo": r"bpos?|b p os?(?! (?:box|boxes|drawer)\b)",  # "Suite B, P.O. Box 12" is not a BPO
     "broker price opinion": "broker(?:s|ages?)? price opinions?",
     "broker opinion of value": r"broker(?:s|ages?)? (?:opinions? of (?:\w+ ){0,4}?" + VALUE + "|(?:fair )?(?:market )?valu(?:e|ation)s? opinions?)",
     "opinions? of (?:market )?value": r"opinions? of (?:\w+ ){0,4}?" + VALUE + "|valu(?:e|ation)s? opinions?",
@@ -76,6 +75,7 @@ def banned(text, words, *more):
     looks = []
     for t in map(norm, (text, *more)):
         t = re.sub(r"\b(value)[-\u2010\u2011]add\b", r"\1" + MARK, t, flags=re.I)
+        t = re.sub(r"(?<![a-z][./-])\bp\.o\.c\b(?!/)", "POC", t, flags=re.I)  # "Building B, P.O.C. is Jane" is not a BPO
         clean = re.sub(r"'s\b", "", t.replace("_", " "), flags=re.I)  # Broker's -> Broker
         clean = re.sub(r"\b[a-z](?:\.[a-z])+\b", lambda m: m.group(0).replace(".", ""), clean, flags=re.I)  # B.O.V. -> BOV
         looks += [re.sub(r"[\W_]+", " ", x) for x in (clean, t)]  # both, so that the cleaning can never hide a word
