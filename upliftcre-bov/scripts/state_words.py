@@ -38,13 +38,18 @@ STALE_DAYS = 365
 # "opinion of your property's current market value". More room would stop good sentences.
 # A dot, a dash or a slash is a space when we look, so "b o v" finds B. O. V., B-O-V and B/O/V.
 # All forms of one word stay in one pattern. Two patterns can say the same thing two times.
+# "Our opinion of this value-add deal" is about a plan, not about a value. Only the hyphen tells it from
+# "our opinion of its value. Add it to your file", so the mark goes in before the signs go out.
+MARK = " hyphenadd"
+VALUE = rf"valu(?:e|es|ations?)(?!{MARK}\b)"
 IN_EVERY_STATE = ["appraisals?", "appraised", "apprais(?:e|es|ing|er|ers)"]
 OTHER_FORMS = {
     "bov": "bovs?|b o vs?",
-    "bpo": r"bpos?|b p os?(?! (?:box|boxes|drawer)\b)",  # "Suite B, P.O. Box 12" is not a BPO
-    "broker price opinion": "brokers? price opinions?",
-    "broker opinion of value": r"brokers? opinions? of (?:\w+ ){0,4}?valu(?:e|es|ations?)",
-    "opinions? of (?:market )?value": r"opinions? of (?:\w+ ){0,4}?valu(?:e|es|ations?)",
+    # "Suite B, P.O. Box 12" and "Building B, P.O.C. is Jane" are not a BPO. "B-P-O c/o Jane" is one.
+    "bpo": r"bpos?|b p os?(?! (?:box|boxes|drawer|c(?! o\b))\b)",
+    "broker price opinion": "broker(?:s|ages?)? price opinions?",
+    "broker opinion of value": r"broker(?:s|ages?)? (?:opinions? of (?:\w+ ){0,4}?" + VALUE + "|(?:fair )?(?:market )?valu(?:e|ation)s? opinions?)",
+    "opinions? of (?:market )?value": r"opinions? of (?:\w+ ){0,4}?" + VALUE + "|valu(?:e|ation)s? opinions?",
     "values?": "(?:under|over)?valu(?:e|es|ed|ing|er|ers)",
     "valuations?": "(?:under|over)valuations?",  # not "revaluation": that is the county's tax work
 }
@@ -70,6 +75,7 @@ def banned(text, words, *more):
     It does not see a word with more letters stuck to it (BOV2026). more: the same text, read in another way."""
     looks = []
     for t in map(norm, (text, *more)):
+        t = re.sub(r"\b(value)[-\u2010\u2011]add\b", r"\1" + MARK, t, flags=re.I)
         clean = re.sub(r"'s\b", "", t.replace("_", " "), flags=re.I)  # Broker's -> Broker
         clean = re.sub(r"\b[a-z](?:\.[a-z])+\b", lambda m: m.group(0).replace(".", ""), clean, flags=re.I)  # B.O.V. -> BOV
         looks += [re.sub(r"[\W_]+", " ", x) for x in (clean, t)]  # both, so that the cleaning can never hide a word
@@ -78,7 +84,8 @@ def banned(text, words, *more):
         rx = re.compile(rf"\b(?:{w})\b", re.I)
         m = next(filter(None, map(rx.search, looks)), None)
         if m:
-            found.setdefault(m.group(0).lower(), (m.group(0), m.string[max(0, m.start() - 40):m.end() + 40].strip()))
+            hit, around = (x.replace(MARK, " add") for x in (m.group(0), m.string[max(0, m.start() - 40):m.end() + 40].strip()))
+            found.setdefault(hit.lower(), (hit, around))
     return list(found.values())
 
 

@@ -44,7 +44,13 @@ OTHER_FORMS = [
     ("NC", "valuing the site"), ("NC", "a valuer"), ("NC", "two valuers"),
     ("TX", "B-O-V"), ("TX", "B. O. V."), ("TX", "B/O/V"), ("TX", "two B-O-Vs"), ("TX", "12_Oak_B_O_V"), ("PA", "B-O-V"), ("PA", "B. O. V."),
     ("PA", "B-P-O"), ("PA", "B. P. O."), ("PA", "B/P/O"), ("PA", "two B-P-Os"), ("PA", "Here is your B-P-O. E-mail me"),
-    ("PA", "a B-P-O for P.O. Box 12"), ("PA", "a B-P-O, boxed with the photos"),
+    ("PA", "a B-P-O for P.O. Box 12"), ("PA", "a B-P-O, boxed with the photos"), ("PA", "a B-P-O c/o Jane Smith"), ("PA", "a B-P-O, copied two times"),
+    ("PA", "a brokerage price opinion"), ("PA", "Our Brokerage's Price Opinions"), ("PA", "two brokerages' price opinions"),
+    ("PA", "Our brokerage opinion of value"), ("PA", "a brokerage's opinion of its current market value"),
+    ("PA", "Broker Value Opinion"), ("PA", "our brokerage's fair market value opinion"), ("PA", "Broker Valuation Opinions"),
+    ("TX", "My market value opinion"), ("TX", "a value opinion"), ("TX", "Value-Opinion"), ("TX", "two valuation opinions"),
+    ("TX", "opinion of value, add the photos"), ("TX", "our opinion of its market value. Add it to your file."), ("TX", "our opinion of the added value"),
+    ("TX", "our opinion of its value. Add options to it."), ("TX", "our opinion of its value add options"), ("TX", "our opinion of value-add"), ("TX", "our opinion of the value-add market value"),
     ("NC", "undervalued"), ("NC", "an overvalued lot"), ("NC", "do not undervalue it"), ("NC", "who overvalues it"), ("NC", "undervaluing the site"),
     ("NC", "an undervaluation"), ("NC", "two overvaluations"),
 ] + [(s, w) for s in [*RULES["states"], "Ohio"] for w in ("we appraise it", "who appraises it", "appraising the site", "an appraiser said", "two appraisers")]
@@ -428,6 +434,10 @@ class Check(unittest.TestCase):
                              ("PA", "Suite B, P. O. Boxes 12 and 14"), ("PA", "Suite B, P.O. Drawer 7"),
                              ("PA", "It is in Suite B. P.O. Box 12 gets the mail."), ("TX", "an undervalued lot"), ("CA", "B-O-V and B/P/O"),
                              ("TX", "our opinion of the price, not the county's valuation"),
+                             ("PA", "Building B, P.O.C. is Jane Smith"), ("PA", "Suite B, P. O. C. Jane Smith"),
+                             ("TX", "In my opinion, of the three value-add options, this one is best."), ("TX", "our opinion of this value-add deal"), ("TX", "our opinion of this Value\u2011Add plan"),
+                             ("PA", "our broker opinion of this value-add plan"), ("PA", "Our brokerage has an opinion on the price"),
+                             ("PA", "a market value opinion"), ("CA", "a brokerage price opinion"),
                              ("PA", "our broker opinion of the price, not the county's valuation")):
             with self.subTest(state=state, words=words):
                 self.assertEqual([x for says in self.places(state, words).values() for x in says], [])
@@ -436,7 +446,7 @@ class Check(unittest.TestCase):
         for state in ("TX", "PA", "NC"):
             for words in ("The 2027 county revaluation is done.", "The county revalued the land in 2027.", "The file has a B-O-Z zoning note.",
                           "Zoning is B-1, and the site is in Lot B, open to the road.", "Plan B is to lease it. O. V. Smith owns the next lot.",
-                          "Mail goes to Unit B, P.O. Box 12.", "Mail goes to Suite B, PO Box 12.", "The B&O Valley Trail is near.", "BP owns the corner lot.",
+                          "Mail goes to Unit B, P.O. Box 12.", "Building B, P.O.C.: Jane Smith", "Mail goes to Suite B, PO Box 12.", "The B&O Valley Trail is near.", "BP owns the corner lot.",
                           "The evaluation of the roof took one week.", "An overview of the area is on page 3.", "It is over the creek and under contract."):
                 with self.subTest(state=state, words=words):
                     self.assertEqual(sw.bad_words(words, get(state)[1], "the file"), [])
