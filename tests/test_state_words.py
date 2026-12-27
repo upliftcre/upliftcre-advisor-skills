@@ -433,6 +433,12 @@ class Check(unittest.TestCase):
                 with self.subTest(sign=hex(ord(sign)), state=state, words=words):
                     self.assertEqual(sw.bad_words(words, get(state, **({} if state in RULES["states"] else OHIO))[1], "the file"), [])
 
+    def test_a_control_sign_does_not_hide_a_word(self):
+        """A file name cannot have such a sign, so this one asks the check itself. A tab and a new line are spaces, not hidden signs."""
+        for sign in "\x00\x08\x7f\x80":
+            self.assertTrue(sw.banned(f"ap{sign}praisal", []), hex(ord(sign)))
+        self.assertEqual([c for c in " \t\n\r\x85\u00a0\u2028" if sw.is_hidden(c)], [])
+
     def test_free_words_about_an_appraiser(self):
         """Each free phrase has a twin that must stop. A title gets no free phrase."""
         for state in [*RULES["states"], "Ohio"]:
