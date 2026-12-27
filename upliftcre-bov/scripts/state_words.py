@@ -15,6 +15,7 @@ import json
 import posixpath
 import re
 import sys
+import unicodedata
 import zipfile
 import xml.etree.ElementTree as ET
 from collections import namedtuple
@@ -52,6 +53,8 @@ OTHER_FORMS = {
     "values?": "(?:under|over)?valu(?:e|es|ed|ing|er|ers)",
     "valuations?": "(?:under|over)valuations?",  # not "revaluation": that is the county's tax work
 }
+# Signs that nobody can see, but that Python does not count as "format" or "control" signs: fillers and variation marks.
+MORE_HIDDEN = {0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFFA0, *range(0x180B, 0x1810), *range(0xFE00, 0xFE10), *range(0xE0100, 0xE01F0)}
 # These may stay in the text. A title gets no free words.
 FREE = r"\b(?:not an appraisal|appraisal district|not an appraiser|property appraiser|county appraiser)\b"
 
@@ -69,11 +72,22 @@ def all_forms(words):
     return list(dict.fromkeys([*words, *IN_EVERY_STATE, *(OTHER_FORMS[w] for w in words if w in OTHER_FORMS)]))
 
 
+def is_hidden(c):
+    """Can nobody see this sign on the page? A space, a tab and a new line are not hidden signs."""
+    return ord(c) in MORE_HIDDEN or unicodedata.category(c) in ("Cf", "Cc") and not c.isspace()
+
+
+def readings(*texts):
+    """Pasted text can have a sign that nobody can see. It can stand inside a word or between two words. So read the text in
+    two ways: with a space for each such sign, and with nothing for it. A text with no such sign comes back one time."""
+    return list(dict.fromkeys("".join(put if is_hidden(c) else c for c in t) for t in texts for put in (" ", "")))
+
+
 def banned(text, words, *more):
     """Return (word, words around it) for each word this state does not allow, and for its other forms.
     It does not see a word with more letters stuck to it (BOV2026). more: the same text, read in another way."""
     looks = []
-    for t in map(norm, (text, *more)):
+    for t in map(norm, readings(text, *more)):
         t = re.sub(r"\b(value)[-\u2010\u2011]add\b", r"\1" + MARK, t, flags=re.I)
         t = re.sub(r"(?<![a-z][./-])\bp\.o\.c\b(?!/)", "POC", t, flags=re.I)  # "Building B, P.O.C. is Jane" is not a BPO
         clean = re.sub(r"'s\b", "", t.replace("_", " "), flags=re.I)  # Broker's -> Broker
@@ -447,7 +461,7 @@ def read_docx(path):
 
 def bad_words(text, want, where, *more):
     """Return one line for each word that this state does not allow. more: the same text, read in another way."""
-    text, *more = (re.sub(FREE, " ", norm(t), flags=re.I) for t in (text, *more))
+    text, *more = (re.sub(FREE, " ", norm(t), flags=re.I) for t in readings(text, *more))
     return [f"Do not use \"{w}\" in {where} in this state. Found: \"...{around}...\""
             for w, around in banned(text, want["do_not_use_these_words"], *more)]
 

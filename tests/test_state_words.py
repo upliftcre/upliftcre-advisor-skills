@@ -418,6 +418,27 @@ class Check(unittest.TestCase):
         # No state bars a word like this one today. The clean text (US) would hide it, so we look at the text as it came too.
         self.assertTrue(sw.banned("a U.S. rule", ["u s"]))
 
+    def test_a_sign_that_nobody_can_see_does_not_hide_a_word(self):
+        """Pasted text can have such a sign inside a word, or between two words. The page shows the word, so we find it."""
+        for sign in "\u00ad\u034f\u061c\u180e\u200b\u200c\u200d\u200e\u200f\u202a\u202e\u2060\u2063\u2069\u3164\ufe0f\ufeff\U000e0061":
+            for state, words in (("AZ", "an ap{}praisal"), ("Ohio", "an ap{}praisal"), ("NC", "wo{}rth it"), ("NC", "the value{}range"), ("PA", "our B{}P{}O"),
+                                 ("TX", "our B.{}O.V."), ("TX", "opinion{} of{} val{}ue"), ("TX", "opinion{}of{}value")):
+                words = words.replace("{}", sign)
+                for place, says in self.places(state, words).items():
+                    with self.subTest(sign=hex(ord(sign)), state=state, words=words, place=place):
+                        self.assertTrue(says)
+            for state, words in (("AZ", "This is not an ap{}praisal."), ("AZ", "This is not{} an{} appraisal."), ("AZ", "This is not an{}appraisal."), ("PA", "Suite B, P.O.{} Box 12"),
+                                 ("PA", "Suite B, P.{}O. Box 12"), ("NC", "a trust{}worthy valet"), ("TX", "a value{}-add deal"), ("NC", "The site is on Oak{} Street.")):
+                words = words.replace("{}", sign)
+                with self.subTest(sign=hex(ord(sign)), state=state, words=words):
+                    self.assertEqual(sw.bad_words(words, get(state, **({} if state in RULES["states"] else OHIO))[1], "the file"), [])
+
+    def test_a_control_sign_does_not_hide_a_word(self):
+        """A file name cannot have such a sign, so this one asks the check itself. A tab and a new line are spaces, not hidden signs."""
+        for sign in "\x00\x08\x7f\x80":
+            self.assertTrue(sw.banned(f"ap{sign}praisal", []), hex(ord(sign)))
+        self.assertEqual([c for c in " \t\n\r\x85\u00a0\u2028" if sw.is_hidden(c)], [])
+
     def test_free_words_about_an_appraiser(self):
         """Each free phrase has a twin that must stop. A title gets no free phrase."""
         for state in [*RULES["states"], "Ohio"]:
